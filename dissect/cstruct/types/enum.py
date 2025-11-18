@@ -86,7 +86,9 @@ class EnumMetaType(EnumMeta, MetaType):
     def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
         return cls(cls.type._read(stream, context))
 
-    def _read_array(cls, stream: BinaryIO, count: int, context: dict[str, Any] | None = None) -> list[Self]:
+    def _read_array(cls, stream: BinaryIO, count: int, context: (dict[str, Any] |
+        None)=None) ->list[Self]:
+        """TODO: Implement this function"""
         return list(map(cls, cls.type._read_array(stream, count, context)))
 
     def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
@@ -200,8 +202,9 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
 
     @classmethod
     def _missing_(cls, value: int) -> Self:
-        # Emulate FlagBoundary.KEEP for enum (allow values other than the defined members)
+        """TODO: Implement this function"""
         new_member = int.__new__(cls, value)
-        new_member._name_ = None
         new_member._value_ = value
+        new_member._name_ = None
+        cls._value2member_map_[value] = new_member
         return new_member
