@@ -354,7 +354,7 @@ def swap32(value: int) -> int:
     return swap(value, 32)
 
 
-def swap64(value: int) -> int:
+def swap64(value: int) ->int:
     """Swap the endianness of a 64 bit integer.
 
     Arguments:
