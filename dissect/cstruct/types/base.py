@@ -151,7 +151,8 @@ class MetaType(type):
 
         return [cls._read(stream, context) for _ in range(count)]
 
-    def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
+    def _read_0(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[Self]:
         """Internal function for reading null-terminated data.
 
         "Null" is type specific, so must be implemented per type.
@@ -160,7 +161,13 @@ class MetaType(type):
             stream: The stream to read from.
             context: Optional reading context.
         """
-        raise NotImplementedError
+        result = []
+        while True:
+            value = cls._read(stream, context)
+            if value == cls.__default__():
+                break
+            result.append(value)
+        return result
 
     def _write(cls, stream: BinaryIO, data: Any) -> int:
         raise NotImplementedError
