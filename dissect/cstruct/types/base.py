@@ -163,6 +163,17 @@ class MetaType(type):
         raise NotImplementedError
 
     def _write(cls, stream: BinaryIO, data: Any) -> int:
+        """Internal function for writing value.
+    
+        Must be implemented per type.
+    
+        Args:
+            stream: The stream to write to.
+            data: The data to write.
+        
+        Returns:
+            The amount of bytes written.
+        """
         raise NotImplementedError
 
     def _write_array(cls, stream: BinaryIO, array: list[Self]) -> int:  # type: ignore
