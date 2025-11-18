@@ -680,19 +680,17 @@ def _make_structure__init__(fields: list[str]) -> str:
 
 
 @_codegen
-def _make_union__init__(fields: list[str]) -> str:
+def _make_union__init__(fields: list[str]) ->str:
     """Generates an ``__init__`` method for a class with the specified fields using setattr.
 
     Args:
         fields: List of field names.
     """
     field_args = ", ".join(f"{field} = None" for field in fields)
-    field_init = "\n".join(
-        f" object.__setattr__(self, '{name}', {name} if {name} is not None else {i})" for i, name in enumerate(fields)
-    )
+    field_init = "\n".join(f"    setattr(self, '{name}', {name} if {name} is not None else {i})" for i, name in enumerate(fields))
 
     code = f"def __init__(self{', ' + field_args or ''}):\n"
-    return code + (field_init or " pass")
+    return code + (field_init or "    pass")
 
 
 @_codegen

@@ -23,7 +23,22 @@ class EnumMetaType(EnumMeta, MetaType):
     type: type[BaseType]
 
     @overload
-    def __call__(cls, value: cstruct, name: str, type_: type[BaseType], *args, **kwargs) -> type[Enum]: ...
+    def __call__(cls, value: cstruct, name: str, type_: type[BaseType], *args,
+        **kwargs) ->type[Enum]:
+        """Create a new Enum class from a cstruct definition."""
+        if not issubclass(type_, int):
+            raise TypeError("Enum can only be created from int type")
+
+        enum_cls = super().__call__(name, *args, **kwargs)
+        enum_cls.cs = value
+        enum_cls.type = type_
+        enum_cls.size = type_.size
+        enum_cls.dynamic = type_.dynamic
+        enum_cls.alignment = type_.alignment
+
+        _fix_alias_members(enum_cls)
+
+        return enum_cls
 
     @overload
     def __call__(cls: type[_S], value: int | BinaryIO | bytes) -> _S: ...
@@ -69,10 +84,19 @@ class EnumMetaType(EnumMeta, MetaType):
     @overload
     def __getitem__(cls: type[_S], name: int) -> Array: ...
 
-    def __getitem__(cls: type[_S], name: str | int) -> _S | Array:
+    def __getitem__(cls: type[_S], name: (str | int)) ->(_S | Array):
+        """TODO: Implement this function"""
         if isinstance(name, str):
-            return super().__getitem__(name)
-        return MetaType.__getitem__(cls, name)
+            try:
+                return cls._member_map_[name]
+            except KeyError:
+                raise ValueError(f"{name} is not a valid {cls.__name__}")
+        elif isinstance(name, int):
+            if name < 0:
+                raise ValueError("Array length cannot be negative")
+            return Array(cls, name)
+        else:
+            raise TypeError(f"Enum indices must be strings or integers, not {type(name).__name__}")
 
     __len__ = MetaType.__len__
 
