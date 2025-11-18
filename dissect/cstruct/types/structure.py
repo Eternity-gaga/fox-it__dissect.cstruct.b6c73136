@@ -405,29 +405,25 @@ class Structure(BaseType, metaclass=StructureMetaType):
 class UnionMetaType(StructureMetaType):
     """Base metaclass for cstruct union type classes."""
 
-    def __call__(cls, *args, **kwargs) -> Self:  # type: ignore
-        obj: Union = super().__call__(*args, **kwargs)
+    def __call__(cls, *args, **kwargs) -> Self:
+        """Create a new Union instance."""
+        if (
+            cls.__fields__
+            and len(args) == len(cls.__fields__) == 1
+            and isinstance(args[0], bytes)
+            and issubclass(cls.__fields__[0].type, bytes)
+            and len(args[0]) == cls.__fields__[0].type.size
+        ):
+            # Shortcut for single char/bytes type
+            return type.__call__(cls, *args, **kwargs)
+        if not args and not kwargs:
+            obj = type.__call__(cls)
+            object.__setattr__(obj, "_values", {})
+            object.__setattr__(obj, "_sizes", {})
+            object.__setattr__(obj, "_buf", b"")
+            return obj
 
-        # Calling with non-stream args or kwargs means we are initializing with values
-        if (args and not (len(args) == 1 and (_is_readable_type(args[0]) or _is_buffer_type(args[0])))) or kwargs:
-            # We don't support user initialization of dynamic unions yet
-            if cls.dynamic:
-                raise NotImplementedError("Initializing a dynamic union is not yet supported")
-
-            # User (partial) initialization, rebuild the union
-            # First user-provided field is the one used to rebuild the union
-            arg_fields = (field._name for _, field in zip(args, cls.__fields__))
-            kwarg_fields = (name for name in kwargs if name in cls.lookup)
-            if (first_field := next(chain(arg_fields, kwarg_fields), None)) is not None:
-                obj._rebuild(first_field)
-        elif not args and not kwargs:
-            # Initialized with default values
-            # Note that we proxify here in case we have a default initialization (cls())
-            # We don't proxify in case we read from a stream, as we do that later on in _read at a more appropriate time
-            # Same with (partial) user initialization, we do that after rebuilding the union
-            obj._proxify()
-
-        return obj
+        return super().__call__(*args, **kwargs)
 
     def _calculate_size_and_offsets(cls, fields: list[Field], align: bool = False) -> tuple[int | None, int]:
         size = 0
