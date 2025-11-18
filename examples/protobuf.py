@@ -46,14 +46,16 @@ def decode_varint(stream: BinaryIO) -> int:
 
 def encode_varint(number: int) -> bytes:
     """Encode a decoded protobuf varint to its original bytes."""
-    buf = []
+    buf = bytearray()
     while True:
-        towrite = number & 0x7F
+        # Take the least significant 7 bits
+        byte = number & 0x7F
         number >>= 7
-        if number:
-            buf.append(towrite | 0x80)
-        else:
-            buf.append(towrite)
+        if number != 0:
+            # More bytes to come, set MSB
+            byte |= 0x80
+        buf.append(byte)
+        if number == 0:
             break
     return bytes(buf)
 
