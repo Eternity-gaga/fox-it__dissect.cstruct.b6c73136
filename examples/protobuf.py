@@ -26,22 +26,25 @@ class ProtobufVarint(BaseType):
         return stream.write(encode_varint(data))
 
 
-def decode_varint(stream: BinaryIO) -> int:
+def decode_varint(stream: BinaryIO) ->int:
     """Reads a varint from the provided buffer stream.
 
     If we have not reached the end of a varint, the msb will be 1.
     We read every byte from our current position until the msb is 0.
     """
     result = 0
-    i = 0
+    shift = 0
     while True:
         byte = stream.read(1)
-        result |= (byte[0] & 0x7F) << (i * 7)
-        i += 1
-        if byte[0] & 0x80 == 0:
-            break
-
-    return result
+        if not byte:
+            raise EOFError("Unexpected EOF while reading varint")
+        b = ord(byte)
+        result |= (b & 0x7F) << shift
+        if not (b & 0x80):
+            return result
+        shift += 7
+        if shift >= 64:
+            raise ValueError("Varint too long")
 
 
 def encode_varint(number: int) -> bytes:
