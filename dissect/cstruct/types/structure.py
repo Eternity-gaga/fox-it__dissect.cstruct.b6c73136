@@ -722,19 +722,17 @@ def _make__eq__(fields: list[str]) -> str:
 
 
 @_codegen
-def _make__bool__(fields: list[str]) -> str:
+def _make__bool__(fields: list[str]) ->str:
     """Generates a ``__bool__`` method for a class with the specified fields.
 
     Args:
         fields: List of field names.
     """
-    vals = ", ".join(f"self.{name}" for name in fields)
-
+    checks = " or ".join(f"self.{name}" for name in fields)
     code = f"""
     def __bool__(self):
-        return any([{vals}])
+        return {checks or 'True'}
     """
-
     return dedent(code)
 
 
