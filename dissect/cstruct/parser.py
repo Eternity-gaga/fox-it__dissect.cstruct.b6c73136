@@ -602,8 +602,11 @@ class TokenConsumer:
     def __len__(self) -> int:
         return len(self.tokens)
 
-    def __repr__(self) -> str:
-        return f"<TokenConsumer next={self.next!r}>"
+    def __repr__(self) ->str:
+        """Return a string representation of the TokenConsumer object."""
+        next_token = repr(self.next) if self.next else "None"
+        prev_token = repr(self.previous) if self.previous else "None"
+        return f"TokenConsumer(next={next_token}, flags={self.flags}, previous={prev_token}, remaining={len(self.tokens)})"
 
     @property
     def next(self) -> Token:
