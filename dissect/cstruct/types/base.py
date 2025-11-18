@@ -69,7 +69,7 @@ class MetaType(type):
         """Return the default value of this type."""
         return cls()
 
-    def reads(cls, data: bytes | memoryview | bytearray) -> Self:  # type: ignore
+    def reads(cls, data: (bytes | memoryview | bytearray)) ->Self:
         """Parse the given data from a bytes-like object.
 
         Args:
@@ -78,7 +78,8 @@ class MetaType(type):
         Returns:
             The parsed value of this type.
         """
-        return cls._read(BytesIO(data))
+        stream = BytesIO(data)
+        return cls._read(stream)
 
     def read(cls, obj: BinaryIO | bytes | memoryview | bytearray) -> Self:  # type: ignore
         """Parse the given data.
