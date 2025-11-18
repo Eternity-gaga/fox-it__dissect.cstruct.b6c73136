@@ -153,19 +153,17 @@ class ACCESS_MASK:
     ACCESS_MASK as described in 2.4.3
     https://msdn.microsoft.com/en-us/library/cc230294.aspx
     """
-
-    # Flag constants
-    GENERIC_READ = 0x80000000
-    GENERIC_WRITE = 0x04000000
-    GENERIC_EXECUTE = 0x20000000
-    GENERIC_ALL = 0x10000000
-    MAXIMUM_ALLOWED = 0x02000000
-    ACCESS_SYSTEM_SECURITY = 0x01000000
-    SYNCHRONIZE = 0x00100000
-    WRITE_OWNER = 0x00080000
-    WRITE_DACL = 0x00040000
-    READ_CONTROL = 0x00020000
-    DELETE = 0x00010000
+    GENERIC_READ = 2147483648
+    GENERIC_WRITE = 67108864
+    GENERIC_EXECUTE = 536870912
+    GENERIC_ALL = 268435456
+    MAXIMUM_ALLOWED = 33554432
+    ACCESS_SYSTEM_SECURITY = 16777216
+    SYNCHRONIZE = 1048576
+    WRITE_OWNER = 524288
+    WRITE_DACL = 262144
+    READ_CONTROL = 131072
+    DELETE = 65536
 
     def __init__(self, mask):
         self.mask = mask
@@ -177,7 +175,7 @@ class ACCESS_MASK:
         self.mask |= priv
 
     def remove_priv(self, priv):
-        self.mask ^= priv
+        self.mask &= ~priv
 
 
 class ACE:
