@@ -8,21 +8,22 @@ from dissect.cstruct.types.base import EOF, BaseArray, BaseType
 
 class WcharArray(str, BaseArray):
     """Wide-character array type for reading and writing UTF-16 strings."""
-
     __slots__ = ()
 
     @classmethod
-    def __default__(cls) -> WcharArray:
-        return type.__call__(cls, "\x00" * (0 if cls.dynamic or cls.null_terminated else cls.num_entries))
+    def __default__(cls) ->WcharArray:
+        """Return default empty WcharArray."""
+        return type.__call__(cls, "")
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> WcharArray:
-        return type.__call__(cls, super()._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->WcharArray:
+        """Read fixed-length UTF-16 string from stream."""
+        return Wchar._read_array(stream, cls.count, context)
 
     @classmethod
-    def _write(cls, stream: BinaryIO, data: str) -> int:
-        if cls.null_terminated:
-            data += "\x00"
+    def _write(cls, stream: BinaryIO, data: str) ->int:
+        """Write UTF-16 string to stream."""
         return stream.write(data.encode(Wchar.__encoding_map__[cls.cs.endian]))
 
 
