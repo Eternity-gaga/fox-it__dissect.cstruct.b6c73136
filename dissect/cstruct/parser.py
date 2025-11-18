@@ -356,34 +356,49 @@ class TokenParser(Parser):
         tokens.flags.extend(tok_dict["values"].split(","))
 
     def parse(self, data: str) -> None:
-        scanner = re.Scanner(self.TOK.tokens)
+        """Parse definitions to cstruct types.
+
+        Args:
+            data: Data to parse definitions from, usually a string.
+        """
+        # Remove comments from the data
         data = self._remove_comments(data)
-        tokens, remaining = scanner.scan(data)
-
-        if len(remaining):
-            lineno = data.count("\n", 0, len(data) - len(remaining))
-            raise ParserError(f"line {lineno}: invalid syntax in definition")
-
-        tokens = TokenConsumer(tokens)
-        while True:
-            token = tokens.next
-            if token is None:
-                break
-
-            if token == self.TOK.CONFIG_FLAG:
-                self._config_flag(tokens)
-            elif token == self.TOK.DEFINE:
-                self._constant(tokens)
-            elif token == self.TOK.TYPEDEF:
-                self._typedef(tokens)
-            elif token == self.TOK.STRUCT:
-                self._struct(tokens, register=True)
-            elif token == self.TOK.ENUM:
-                self._enum(tokens)
-            elif token == self.TOK.LOOKUP:
-                self._lookup(tokens)
+    
+        # Tokenize the data
+        tokens = []
+        while data:
+            for regex, callback in self.TOK.tokens:
+                match = re.match(regex, data, re.MULTILINE | re.DOTALL)
+                if match:
+                    if callback:
+                        token = callback(self, match)
+                        tokens.append(token)
+                    data = data[match.end():]
+                    break
             else:
-                raise ParserError(f"line {self._lineno(token)}: unexpected token {token!r}")
+                if data.strip():
+                    raise ParserError(f"Failed to tokenize remaining data: {data[:50]}...")
+                break
+    
+        # Process the tokens
+        consumer = TokenConsumer(tokens)
+        while consumer:
+            if consumer.next == self.TOK.DEFINE:
+                self._constant(consumer)
+            elif consumer.next == self.TOK.ENUM:
+                self._enum(consumer)
+            elif consumer.next == self.TOK.TYPEDEF:
+                self._typedef(consumer)
+            elif consumer.next == self.TOK.STRUCT:
+                self._struct(consumer, register=True)
+            elif consumer.next == self.TOK.LOOKUP:
+                self._lookup(consumer)
+            elif consumer.next == self.TOK.CONFIG_FLAG:
+                self._config_flag(consumer)
+            elif consumer.next == self.TOK.EOL:
+                consumer.eol()
+            else:
+                raise ParserError(f"line {self._lineno(consumer.next)}: unexpected token {consumer.next}")
 
 
 class CStyleParser(Parser):
@@ -612,7 +627,10 @@ class TokenConsumer:
         except IndexError:
             return None
 
-    def consume(self) -> Token:
+    def consume(self) ->Token:
+        """Consume and return the next token from the list."""
+        if not self.tokens:
+            raise ParserError("No more tokens to consume")
         self.previous = self.tokens.pop(0)
         return self.previous
 
