@@ -56,7 +56,12 @@ python_compile = compile
 
 
 def compile(structure: type[Structure]) -> type[Structure]:
-    return Compiler(structure.cs).compile(structure)
+    """Compile a structure to make it more efficient for reading binary data."""
+    if not hasattr(structure, 'cs'):
+        return structure
+        
+    compiler = Compiler(structure.cs)
+    return compiler.compile(structure)
 
 
 class Compiler:
