@@ -658,8 +658,13 @@ def _codegen(func: FunctionType) -> FunctionType:
     """
 
     def make_func_code(num_fields: int) -> FunctionType:
-        exec(func([f"_{n}" for n in range(num_fields)]), {}, d := {})
-        return d.popitem()[1]
+        """Generate a function with the specified number of fields."""
+        func = make_func_code.__wrapped__
+        fields = [f"f{i}" for i in range(num_fields)]
+        code = func(fields)
+        ns = {}
+        exec(code, ns)
+        return ns[func.__name__]
 
     make_func_code.__wrapped__ = func
     return lru_cache(make_func_code)
