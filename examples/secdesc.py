@@ -62,28 +62,32 @@ c_secd.load(cdef, compiled=True)
 
 
 class SecurityDescriptor:
+
     def __init__(self, fh):
-        self.fh = fh
+        """TODO: Implement this function"""
         self.descriptor = c_secd.SECURITY_DESCRIPTOR(fh)
+        self.owner_sid = None
+        self.group_sid = None
+        self.sacl = None
+        self.dacl = None
 
-        self.owner_sid = b""
-        self.group_sid = b""
-        self.sacl = b""
-        self.dacl = b""
-
-        if self.descriptor.OffsetOwner != 0:
+        # Read owner SID if present
+        if self.descriptor.OffsetOwner:
             fh.seek(self.descriptor.OffsetOwner)
-            self.owner_sid = LdapSid(fh=fh)
+            self.owner_sid = LdapSid(fh)
 
-        if self.descriptor.OffsetGroup != 0:
+        # Read group SID if present
+        if self.descriptor.OffsetGroup:
             fh.seek(self.descriptor.OffsetGroup)
-            self.group_sid = LdapSid(fh=fh)
+            self.group_sid = LdapSid(fh)
 
-        if self.descriptor.OffsetSacl != 0:
+        # Read SACL if present
+        if self.descriptor.OffsetSacl:
             fh.seek(self.descriptor.OffsetSacl)
             self.sacl = ACL(fh)
 
-        if self.descriptor.OffsetDacl != 0:
+        # Read DACL if present
+        if self.descriptor.OffsetDacl:
             fh.seek(self.descriptor.OffsetDacl)
             self.dacl = ACL(fh)
 
@@ -174,6 +178,7 @@ class ACCESS_MASK:
         return (self.mask & priv) == priv
 
     def set_priv(self, priv):
+        """TODO: Implement this function"""
         self.mask |= priv
 
     def remove_priv(self, priv):
