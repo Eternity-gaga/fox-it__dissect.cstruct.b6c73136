@@ -64,51 +64,35 @@ def generate_file_stub(path: Path, base: Path) -> str:
     return "\n".join([*header, "", "\n".join(body)])
 
 
-def generate_cstruct_stub(cs: cstruct, module_prefix: str = "", cls_name: str = "cstruct") -> str:
-    empty_cs = cstruct()
-
-    cs_prefix = f"{cls_name}."
-    header = [f"class {cls_name}({module_prefix}cstruct):"]
-    body = []
-    indent = " " * 4
-
-    # Constants first
-    for name, value in cs.consts.items():
-        if name in empty_cs.consts:
-            continue
-        body.append(textwrap.indent(f"{name}: Literal[{value!r}] = ...", prefix=indent))
-
-    defined_names = set()
-
-    # Then typedefs
+def generate_cstruct_stub(cs: cstruct, module_prefix: str='', cls_name: str
+    ='cstruct') ->str:
+    """TODO: Implement this function"""
+    result = []
+    
+    # Generate stubs for all typedefs in the cstruct
     for name, typedef in cs.typedefs.items():
-        if name in empty_cs.typedefs:
-            continue
-
-        if typedef.__name__ in empty_cs.typedefs:
-            stub = f"{name}: TypeAlias = {cs_prefix}{typedef.__name__}"
-        elif typedef.__name__ in defined_names:
-            # Create an alias to the type if we have already seen it before.
-            stub = f"{name}: TypeAlias = {typedef.__name__}"
-        elif issubclass(typedef, (types.Enum, types.Flag)):
-            stub = generate_enum_stub(typedef, cs_prefix=cs_prefix, module_prefix=module_prefix)
-        elif issubclass(typedef, types.Structure):
-            stub = generate_structure_stub(typedef, cs_prefix=cs_prefix, module_prefix=module_prefix)
-        elif issubclass(typedef, types.BaseType):
-            stub = generate_generic_stub(typedef, cs_prefix=cs_prefix, module_prefix=module_prefix)
-        elif isinstance(typedef, str):
-            stub = f"{name}: TypeAlias = {typedef}"
+        if isinstance(typedef, (types.Enum, types.Flag)):
+            stub = generate_enum_stub(typedef, module_prefix=module_prefix)
+        elif isinstance(typedef, types.Structure):
+            stub = generate_structure_stub(typedef, module_prefix=module_prefix)
         else:
-            raise TypeError(f"Unknown typedef: {typedef}")
-
-        defined_names.add(typedef.__name__)
-
-        body.append(textwrap.indent(stub, prefix=indent))
-
-    if not body:
-        body.append(textwrap.indent("...", prefix=indent))
-
-    return "\n".join(header + body)
+            stub = generate_generic_stub(typedef, module_prefix=module_prefix)
+        
+        result.append(stub)
+    
+    # Generate the main cstruct class stub
+    result.append(f"class {cls_name}({module_prefix}cstruct):")
+    result.append("    def __init__(self, endian: Literal['little', 'big'] = ..., alignment: int = ...): ...")
+    result.append("    def parse(self, data: bytes | memoryview | bytearray | BinaryIO, type_name: str) -> object: ...")
+    result.append("    def parse_type(self, type_name: str, data: bytes | memoryview | bytearray | BinaryIO) -> object: ...")
+    result.append("    def sizeof(self, type_name: str) -> int: ...")
+    result.append("    def load(self, path: str | Path) -> None: ...")
+    result.append("    def loaddef(self, path: str | Path) -> None: ...")
+    result.append("    def read(self, fh: BinaryIO, type_name: str) -> object: ...")
+    result.append("    def read_type(self, type_name: str, fh: BinaryIO) -> object: ...")
+    result.append("")
+    
+    return "\n".join(result)
 
 
 def generate_typehint(
@@ -136,17 +120,20 @@ def generate_generic_stub(
     return f"class {name_prefix}{type_.__name__}({module_prefix}{type_.__base__.__name__}): ...\n"
 
 
-def generate_enum_stub(
-    enum: type[types.Enum | types.Flag],
-    name_prefix: str = "",
-    cs_prefix: str = "",
-    module_prefix: str = "",
-) -> str:
-    result = [f"class {name_prefix}{enum.__name__}({module_prefix}{enum.__base__.__name__}):"]
-    result.extend(f"    {key} = ..." for key in enum.__members__)
-    result.append("")
-
-    return "\n".join(result)
+def generate_enum_stub(enum: type[types.Enum | types.Flag], name_prefix:
+    str='', cs_prefix: str='', module_prefix: str='') ->str:
+    """Generate a stub for an Enum or Flag type."""
+    base_class = "Enum" if issubclass(enum, types.Enum) else "Flag"
+    result = [f"class {name_prefix}{enum.__name__}({module_prefix}{base_class}):"]
+    
+    indent = " " * 4
+    for name, value in enum.__members__.items():
+        result.append(textwrap.indent(f"{name}: Literal[{value!r}] = ...", prefix=indent))
+    
+    if len(result) == 1:  # Only has class definition line
+        result.append(textwrap.indent("...", prefix=indent))
+    
+    return "\n".join(result) + "\n"
 
 
 def generate_structure_stub(
@@ -198,28 +185,36 @@ def setup_logger(verbosity: int) -> None:
     logging.basicConfig(level=level)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        "cstruct-stubify",
-        description="Create .pyi stub files for cstruct definitions",
-        epilog="NOTE: This tool will only generate stubs for the cstruct definitions in a file, not any other Python code. Manual fixups may be required.",  # noqa: E501
-    )
-    parser.add_argument("path", type=Path, help="path to the file or directory to create stubs for")
-    parser.add_argument("-v", "--verbose", action="count", default=0)
+def main() ->None:
+    """TODO: Implement this function"""
+    parser = argparse.ArgumentParser(description="Generate Python type stubs for cstruct definitions")
+    parser.add_argument("input", type=Path, help="Input directory containing cstruct definitions")
+    parser.add_argument("output", type=Path, help="Output directory for generated stub files")
+    parser.add_argument("-v", "--verbose", action="count", default=0, help="Increase verbosity level")
     args = parser.parse_args()
 
     setup_logger(args.verbose)
 
-    path: Path = args.path
-    for file in path.rglob("*.py") if path.is_dir() else [path]:
-        if file.is_file() and file.suffix == ".py":
-            stub = generate_file_stub(file, path)
-            if not stub:
-                continue
+    if not args.input.exists():
+        log.error("Input directory does not exist: %s", args.input)
+        return
 
-            stub_file = file.with_suffix(".pyi")
-            log.info("Writing stub of file %s to %s", file, stub_file.name)
-            stub_file.write_text(stub)
+    args.output.mkdir(parents=True, exist_ok=True)
+
+    for py_file in args.input.glob("**/*.py"):
+        if py_file.name == "__init__.py":
+            continue
+
+        stub_content = generate_file_stub(py_file, args.input)
+        if not stub_content:
+            continue
+
+        relative_path = py_file.relative_to(args.input)
+        stub_path = args.output / relative_path.with_suffix(".pyi")
+
+        log.info("Writing stub file: %s", stub_path)
+        stub_path.parent.mkdir(parents=True, exist_ok=True)
+        stub_path.write_text(stub_content)
 
 
 if __name__ == "__main__":
