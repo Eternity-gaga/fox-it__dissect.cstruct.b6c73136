@@ -368,10 +368,8 @@ class StructureMetaType(MetaType):
             cls.__updating__ = False
 
     def commit(cls) -> None:
-        classdict = cls._update_fields(cls.__fields__, cls.__align__)
-
-        for key, value in classdict.items():
-            setattr(cls, key, value)
+        """Update the class with the current field definitions."""
+        cls._update_fields(cls.__fields__, align=cls.__align__)
 
 
 class Structure(BaseType, metaclass=StructureMetaType):
