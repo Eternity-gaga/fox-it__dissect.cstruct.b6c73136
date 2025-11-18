@@ -85,69 +85,63 @@ class StructureMetaType(MetaType):
 
         return super().__call__(*args, **kwargs)
 
-    def _update_fields(
-        cls, fields: list[Field], align: bool = False, classdict: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
-        classdict = classdict or {}
+    def _update_fields(cls, fields: list[Field], align: bool=False, classdict:
+        (dict[str, Any] | None)=None) ->dict[str, Any]:
+        """Update the class dictionary with structure field information."""
+        if classdict is None:
+            classdict = {}
 
-        lookup = {}
-        raw_lookup = {}
-        field_names = []
+        # Calculate the size and alignment of this structure
+        size, alignment = cls._calculate_size_and_offsets(fields, align)
+
+        # Process the fields to create our mappings
+        cls_fields = []
+        fields_dict = {}
+        lookup_dict = {}
+
         for field in fields:
-            if field._name in lookup and field._name != "_":
-                raise ValueError(f"Duplicate field name: {field._name}")
+            if field.name is None and isinstance(field.type, StructureMetaType) and field.type.__anonymous__:
+                # Anonymous structure, "fold" its fields into our structure
+                for subfield in field.type.__fields__:
+                    if subfield.name is None:
+                        raise ValueError("Nested anonymous structures must have named fields")
 
-            if isinstance(field.type, StructureMetaType) and field.name is None:
-                for anon_field in field.type.fields.values():
-                    attr = f"{field._name}.{anon_field.name}"
-                    classdict[anon_field.name] = property(attrgetter(attr), attrsetter(attr))
-
-                lookup.update(field.type.fields)
+                    new_field = Field(
+                        subfield.name,
+                        subfield.type,
+                        bits=subfield.bits,
+                        offset=field.offset + subfield.offset if field.offset is not None and subfield.offset is not None else None,
+                    )
+                    cls_fields.append(new_field)
+                    fields_dict[new_field.name] = new_field
+                    lookup_dict[new_field.name] = new_field
             else:
-                lookup[field._name] = field
+                cls_fields.append(field)
+                if field.name is not None:
+                    fields_dict[field.name] = field
+                    lookup_dict[field.name] = field
 
-            raw_lookup[field._name] = field
-
-        field_names = lookup.keys()
-        classdict["fields"] = lookup
-        classdict["lookup"] = raw_lookup
-        classdict["__fields__"] = fields
-        classdict["__bool__"] = _generate__bool__(field_names)
-
-        if issubclass(cls, UnionMetaType) or isinstance(cls, UnionMetaType):
-            classdict["__init__"] = _generate_union__init__(raw_lookup.values())
-            # Not a great way to do this but it works for now
-            classdict["__eq__"] = Union.__eq__
+        # Generate special methods
+        field_names = [field._name for field in cls_fields if field.name is not None]
+        if issubclass(cls, UnionMetaType):
+            classdict["__init__"] = _generate_union__init__(cls_fields)
         else:
-            classdict["__init__"] = _generate_structure__init__(raw_lookup.values())
-            classdict["__eq__"] = _generate__eq__(field_names)
+            classdict["__init__"] = _generate_structure__init__(cls_fields)
 
+        classdict["__eq__"] = _generate__eq__(field_names)
+        classdict["__bool__"] = _generate__bool__(field_names)
         classdict["__hash__"] = _generate__hash__(field_names)
 
-        # If we're calling this as a class method or a function on the metaclass
-        if issubclass(cls, type):
-            size, alignment = cls._calculate_size_and_offsets(cls, fields, align)
-        else:
-            size, alignment = cls._calculate_size_and_offsets(fields, align)
-
-        if cls.__compiled__:
-            # If the previous class was compiled try to compile this too
-            from dissect.cstruct import compiler
-
-            try:
-                classdict["_read"] = compiler.Compiler(cls.cs).compile_read(fields, cls.__name__, align=cls.__align__)
-                classdict["__compiled__"] = True
-            except Exception:
-                # Revert _read to the slower loop based method
-                classdict["_read"] = classmethod(Structure._read.__func__)
-                classdict["__compiled__"] = False
-
-        # TODO: compile _write
-        # TODO: generate cached_property for lazy reading
-
-        classdict["size"] = size
-        classdict["alignment"] = alignment
-        classdict["dynamic"] = size is None
+        # Update the class dictionary
+        classdict.update({
+            "__fields__": cls_fields,
+            "fields": fields_dict,
+            "lookup": lookup_dict,
+            "size": size,
+            "alignment": alignment,
+            "dynamic": size is None,
+            "__compiled__": True,
+        })
 
         return classdict
 
