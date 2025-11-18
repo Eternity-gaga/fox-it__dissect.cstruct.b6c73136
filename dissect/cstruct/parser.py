@@ -255,23 +255,22 @@ class TokenParser(Parser):
         self.cstruct.lookups[m.group(1)] = {self.cstruct.consts[k]: v for k, v in d.items()}
 
     def _parse_field(self, tokens: TokenConsumer) -> Field:
-        type_ = None
-        if tokens.next == self.TOK.IDENTIFIER:
-            type_ = self.cstruct.resolve(self._identifier(tokens))
-        elif tokens.next == self.TOK.STRUCT:
-            type_ = self._struct(tokens)
-
-            if tokens.next != self.TOK.NAME:
-                return Field(None, type_, None)
-
+        """Parse a field definition from tokens and return a Field object."""
+        # First parse the type (can be multiple identifiers like "unsigned int")
+        type_ = self._identifier(tokens)
+    
+        # Then parse the name and any array/bits specifications
         if tokens.next != self.TOK.NAME:
-            raise ParserError(f"line {self._lineno(tokens.next)}: expected name")
-        nametok = tokens.consume()
-
-        type_, name, bits = self._parse_field_type(type_, nametok.value)
-
-        tokens.eol()
-        return Field(name.strip(), type_, bits)
+            raise ParserError(f"line {self._lineno(tokens.next)}: expected field name")
+    
+        name_token = tokens.consume()
+        type_, name, bits = self._parse_field_type(self.cstruct.resolve(type_), name_token.value)
+    
+        # Consume the EOL if present
+        if tokens.next == self.TOK.EOL:
+            tokens.eol()
+    
+        return Field(name, type_, bits)
 
     def _parse_field_type(self, type_: type[BaseType], name: str) -> tuple[type[BaseType], str, int | None]:
         pattern = self.TOK.patterns[self.TOK.NAME]
