@@ -30,13 +30,14 @@ if TYPE_CHECKING:
 class Field:
     """Structure field."""
 
-    def __init__(self, name: str | None, type_: type[BaseType], bits: int | None = None, offset: int | None = None):
-        self.name = name  # The name of the field, or None if anonymous
-        self._name = name or type_.__name__  # The name of the field, or the type name if anonymous
+    def __init__(self, name: (str | None), type_: type[BaseType], bits: (int |
+        None)=None, offset: (int | None)=None):
+        """TODO: Implement this function"""
+        self._name = name
         self.type = type_
         self.bits = bits
         self.offset = offset
-        self.alignment = type_.alignment or 1
+        self.alignment = type_.alignment
 
     def __repr__(self) -> str:
         bits_str = f" : {self.bits}" if self.bits else ""
