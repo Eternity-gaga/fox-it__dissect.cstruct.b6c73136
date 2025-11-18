@@ -29,44 +29,34 @@ class Flag(BaseType, IntFlag, metaclass=EnumMetaType):
     """
 
     def __repr__(self) -> str:
-        result = super().__repr__()
-        if not self.__class__.__name__:
-            # Deal with anonymous flags by stripping off the first bit
-            # I.e. <.RED: 1> -> <RED: 1>
-            result = f"<{result[2:]}"
-        return result
+        return f"<{self.__class__.__name__}.{self._name_}: {self._value_}>"
 
     if PY_311:
-
         def __str__(self) -> str:
-            # We differentiate with standard Python flags in that we use a more descriptive str representation
-            # Standard Python flags just use the integer value as str, we use FlagName.ValueName
-            # In case of anonymous flags, we just use the ValueName
-            base = f"{self.__class__.__name__}." if self.__class__.__name__ else ""
-            return f"{base}{self.name}"
-
+            if not self._name_:
+                members = list(self.__class__._decompose(self))
+                if not members:
+                    return f"{self.__class__.__name__}.0"
+                return "|".join(str(m) for m in members)
+            return f"{self.__class__.__name__}.{self._name_}"
     else:
-
         def __str__(self) -> str:
-            result = IntFlag.__str__(self)
-            if not self.__class__.__name__:
-                # Deal with anonymous flags
-                # I.e. .RED -> RED
-                result = result[1:]
-            return result
+            if not self._name_:
+                members = list(self.__class__._decompose(self))
+                if not members:
+                    return f"{self.__class__.__name__}.0"
+                return "|".join(str(m) for m in members)
+            return f"{self.__class__.__name__}.{self._name_}"
 
-    def __eq__(self, other: int | Flag) -> bool:
-        if isinstance(other, Flag) and other.__class__ is not self.__class__:
-            return False
-
-        # Python <= 3.10 compatibility
+    def __eq__(self, other: (int | Flag)) -> bool:
+        if isinstance(other, int):
+            return self._value_ == other
         if isinstance(other, Flag):
-            other = other.value
+            return self._value_ == other._value_ and type(self) is type(other)
+        return NotImplemented
 
-        return self.value == other
-
-    def __ne__(self, value: int | Flag) -> bool:
-        return not self.__eq__(value)
+    def __ne__(self, value: (int | Flag)) -> bool:
+        return not (self == value)
 
     def __hash__(self) -> int:
-        return hash((self.__class__, self.name, self.value))
+        return hash(self._value_)
