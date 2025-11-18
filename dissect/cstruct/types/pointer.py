@@ -58,7 +58,8 @@ class Pointer(int, BaseType, Generic[T]):
     def __lshift__(self, other: int) -> Self:
         return type.__call__(self.__class__, int.__lshift__(self, other), self._stream, self._context)
 
-    def __rshift__(self, other: int) -> Self:
+    def __rshift__(self, other: int) ->Self:
+        """TODO: Implement this function"""
         return type.__call__(self.__class__, int.__rshift__(self, other), self._stream, self._context)
 
     def __and__(self, other: int) -> Self:
