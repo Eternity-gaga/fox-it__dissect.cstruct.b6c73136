@@ -13,63 +13,67 @@ class LEB128(int, BaseType):
 
     See https://en.wikipedia.org/wiki/LEB128 for more information and an explanation of the algorithm.
     """
-
     signed: bool
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) -> Self:
+        """Read a LEB128 encoded number from a binary stream."""
         result = 0
         shift = 0
         while True:
-            b = stream.read(1)
-            if b == b"":
-                raise EOFError("EOF reached, while final LEB128 byte was not yet read")
-
-            b = ord(b)
-            result |= (b & 0x7F) << shift
+            byte = stream.read(1)
+            if not byte:
+                raise EOFError("Unexpected EOF while reading LEB128")
+            byte = ord(byte)
+            result |= (byte & 0x7f) << shift
             shift += 7
-            if (b & 0x80) == 0:
+            if not (byte & 0x80):
                 break
 
-        if cls.signed and b & 0x40 != 0:
-            result |= ~0 << shift
+        if cls.signed and (byte & 0x40):
+            result |= -(1 << shift)
 
-        return cls.__new__(cls, result)
+        return cls(result)
 
     @classmethod
-    def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
+    def _read_0(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) -> list[Self]:
+        """Read a null-terminated list of LEB128 numbers."""
         result = []
-
         while True:
-            if (value := cls._read(stream, context)) == 0:
+            num = cls._read(stream, context)
+            if num == 0:
                 break
-
-            result.append(value)
-
+            result.append(num)
         return result
 
     @classmethod
     def _write(cls, stream: BinaryIO, data: int) -> int:
-        # only write negative numbers when in signed mode
-        if data < 0 and not cls.signed:
-            raise ValueError("Attempt to encode a negative integer using unsigned LEB128 encoding")
+        """Write a number in LEB128 format to a binary stream."""
+        value = data
+        bytes_written = 0
+        more = True
 
-        result = bytearray()
-        while True:
-            # low-order 7 bits of value
-            byte = data & 0x7F
-            data = data >> 7
+        if cls.signed:
+            while more:
+                byte = value & 0x7f
+                value >>= 7
+                if (value == 0 and (byte & 0x40) == 0) or (value == -1 and (byte & 0x40) != 0):
+                    more = False
+                else:
+                    byte |= 0x80
+                stream.write(bytes([byte]))
+                bytes_written += 1
+        else:
+            while more:
+                byte = value & 0x7f
+                value >>= 7
+                if value == 0:
+                    more = False
+                else:
+                    byte |= 0x80
+                stream.write(bytes([byte]))
+                bytes_written += 1
 
-            # function works similar for signed- and unsigned integers, except for the check when to stop
-            # the encoding process.
-            if ((cls.signed and (data == 0 and byte & 0x40 == 0)) or (data == -1 and byte & 0x40 != 0)) or (
-                not cls.signed and data == 0
-            ):
-                result.append(byte)
-                break
-
-            # Set high-order bit of byte
-            result.append(0x80 | byte)
-
-        stream.write(result)
-        return len(result)
+        return bytes_written
