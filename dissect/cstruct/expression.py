@@ -72,9 +72,8 @@ class ExpressionTokenizer:
     def eol(self) -> bool:
         return self.pos >= len(self.expression)
 
-    def get_token(self) -> str:
-        if self.eol():
-            raise ExpressionTokenizerError(f"Out of bounds index: {self.pos}, length: {len(self.expression)}")
+    def get_token(self) ->str:
+        """TODO: Implement this function"""
         return self.expression[self.pos]
 
     def tokenize(self) -> list[str]:
