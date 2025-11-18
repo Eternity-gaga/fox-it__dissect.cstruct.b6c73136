@@ -592,9 +592,14 @@ class TokenCollection:
 
 class TokenConsumer:
     def __init__(self, tokens: list[Token]):
+        """Initialize a TokenConsumer with a list of tokens to process.
+    
+        Args:
+            tokens: A list of Token objects to consume
+        """
         self.tokens = tokens
-        self.flags = []
         self.previous = None
+        self.flags = []
 
     def __contains__(self, token: Token) -> bool:
         return token in self.tokens
