@@ -91,7 +91,8 @@ class _ReadSourceGenerator:
         self._token_id = 0
 
     def _map_field(self, field: Field) -> str:
-        token = f"_{self._token_id}"
+        """Generate a token string that represents a field's type in the generated source code."""
+        token = f"_f{self._token_id}"
         self.field_map[token] = field
         self._token_id += 1
         return token
