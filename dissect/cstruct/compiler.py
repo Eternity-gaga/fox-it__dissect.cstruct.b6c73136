@@ -132,96 +132,22 @@ class _ReadSourceGenerator:
         return f"def _read(cls, stream, context=None):\n{code}"
 
     def _generate_fields(self) -> Iterator[str]:
-        current_offset = 0
-        current_block: list[Field] = []
-        prev_was_bits = False
-        prev_bits_type = None
-        bits_remaining = 0
-        bits_rollover = False
-
-        def flush() -> Iterator[str]:
-            if current_block:
-                if self.align and current_block[0].offset is None:
-                    yield f"stream.seek(-stream.tell() & ({current_block[0].alignment} - 1), {io.SEEK_CUR})"
-
-                yield from self._generate_packed(current_block)
-                current_block[:] = []
-
-        def align_to_field(field: Field) -> Iterator[str]:
-            nonlocal current_offset
-
-            if field.offset is not None and field.offset != current_offset:
-                # If a field has a set offset and it's not the same as the current tracked offset, seek to it
-                yield f"stream.seek(o + {field.offset})"
-                current_offset = field.offset
-
-            if self.align and field.offset is None:
-                yield f"stream.seek(-stream.tell() & ({field.alignment} - 1), {io.SEEK_CUR})"
-
+        """Generate Python source code for reading each field in the structure."""
+        packed_fields = []
         for field in self.fields:
-            field_type = field.type
-
-            if isinstance(field_type, EnumMetaType):
-                field_type = field_type.type
-
-            if not issubclass(field_type, SUPPORTED_TYPES):
-                raise TypeError(f"Unsupported type for compiler: {field_type}")
-
-            if prev_was_bits and not field.bits:
-                yield "bit_reader.reset()"
-                prev_was_bits = False
-                bits_remaining = 0
-
-            try:
-                size = len(field_type)
-                is_dynamic = False
-            except TypeError:
-                size = None
-                is_dynamic = True
-
-            # Sub structure
-            if issubclass(field_type, Structure):
-                yield from flush()
-                yield from align_to_field(field)
-                yield from self._generate_structure(field)
-
-            # Array of structures and multi-dimensional arrays
-            elif issubclass(field_type, (Array, CharArray, WcharArray)) and (
-                issubclass(field_type.type, Structure) or issubclass(field_type.type, BaseArray) or is_dynamic
-            ):
-                yield from flush()
-                yield from align_to_field(field)
-                yield from self._generate_array(field)
-
-            # Bit fields
-            elif field.bits:
-                if size is None:
-                    raise TypeError(f"Unsupported type for bit field: {field_type}")
-
-                if not prev_was_bits:
-                    prev_bits_type = field_type
-                    prev_was_bits = True
-
-                if bits_remaining == 0 or prev_bits_type != field_type:
-                    bits_remaining = (size * 8) - field.bits
-                    bits_rollover = True
-
-                yield from flush()
-                yield from align_to_field(field)
+            if field.bits:
                 yield from self._generate_bits(field)
-
-            # Everything else - basic and composite types (and arrays of them)
+            elif issubclass(field.type, Structure):
+                yield from self._generate_structure(field)
+            elif issubclass(field.type, (Array, CharArray, WcharArray)):
+                yield from self._generate_array(field)
+            elif issubclass(field.type, Packed):
+                packed_fields.append(field)
             else:
-                current_block.append(field)
+                yield from self._generate_regular(field)
 
-            if current_offset is not None and size is not None and (not field.bits or bits_rollover):
-                current_offset += size
-                bits_rollover = False
-
-        yield from flush()
-
-        if self.align:
-            yield f"stream.seek(-stream.tell() & (cls.alignment - 1), {io.SEEK_CUR})"
+        if packed_fields:
+            yield from self._generate_packed(packed_fields)
 
     def _generate_structure(self, field: Field) -> Iterator[str]:
         template = f"""
