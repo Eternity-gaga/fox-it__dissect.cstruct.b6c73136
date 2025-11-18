@@ -15,90 +15,82 @@ T = TypeVar("T", bound=BaseType)
 
 class Pointer(int, BaseType, Generic[T]):
     """Pointer to some other type."""
-
     type: type[T]
     _stream: BinaryIO | None
     _context: dict[str, Any] | None
     _value: T | None
 
-    def __new__(cls, value: int, stream: BinaryIO | None, context: dict[str, Any] | None = None) -> Self:
-        obj = super().__new__(cls, value)
-        obj._stream = stream
-        obj._context = context
-        obj._value = None
-        return obj
+    def __new__(cls, value: int, stream: (BinaryIO | None), context: (dict[
+        str, Any] | None)=None) -> Self:
+        instance = super().__new__(cls, value)
+        instance._stream = stream
+        instance._context = context
+        instance._value = None
+        return instance
 
     def __repr__(self) -> str:
-        return f"<{self.type.__name__}* @ {self:#x}>"
+        return f"<Pointer {int(self):#x} to {self.type.__name__}>"
 
     def __str__(self) -> str:
-        return str(self.dereference())
+        return f"{int(self):#x}"
 
     def __getattr__(self, attr: str) -> Any:
-        return getattr(self.dereference(), attr)
+        if self._value is None:
+            self._value = self.dereference()
+        return getattr(self._value, attr)
 
     def __add__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__add__(self, other), self._stream, self._context)
+        return self.__class__(int(self) + other, self._stream, self._context)
 
     def __sub__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__sub__(self, other), self._stream, self._context)
+        return self.__class__(int(self) - other, self._stream, self._context)
 
     def __mul__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__mul__(self, other), self._stream, self._context)
+        return self.__class__(int(self) * other, self._stream, self._context)
 
     def __floordiv__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__floordiv__(self, other), self._stream, self._context)
+        return self.__class__(int(self) // other, self._stream, self._context)
 
     def __mod__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__mod__(self, other), self._stream, self._context)
+        return self.__class__(int(self) % other, self._stream, self._context)
 
     def __pow__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__pow__(self, other), self._stream, self._context)
+        return self.__class__(int(self) ** other, self._stream, self._context)
 
     def __lshift__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__lshift__(self, other), self._stream, self._context)
+        return self.__class__(int(self) << other, self._stream, self._context)
 
     def __rshift__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__rshift__(self, other), self._stream, self._context)
+        return self.__class__(int(self) >> other, self._stream, self._context)
 
     def __and__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__and__(self, other), self._stream, self._context)
+        return self.__class__(int(self) & other, self._stream, self._context)
 
     def __xor__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__xor__(self, other), self._stream, self._context)
+        return self.__class__(int(self) ^ other, self._stream, self._context)
 
     def __or__(self, other: int) -> Self:
-        return type.__call__(self.__class__, int.__or__(self, other), self._stream, self._context)
+        return self.__class__(int(self) | other, self._stream, self._context)
 
     @classmethod
     def __default__(cls) -> Self:
-        return cls.__new__(cls, cls.cs.pointer.__default__(), None, None)
+        return cls(0, None)
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
-        return cls.__new__(cls, cls.cs.pointer._read(stream, context), stream, context)
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None) -> Self:
+        address = cls.type.sizeof()
+        return cls(address, stream, context)
 
     @classmethod
     def _write(cls, stream: BinaryIO, data: int) -> int:
-        return cls.cs.pointer._write(stream, data)
+        return stream.write(data.to_bytes(cls.type.sizeof(), byteorder='little', signed=False))
 
     def dereference(self) -> T:
-        if self == 0 or self._stream is None:
-            raise NullPointerDereference
-
-        if self._value is None and not issubclass(self.type, Void):
-            # Read current position of file read/write pointer
-            position = self._stream.tell()
-            # Reposition the file read/write pointer
-            self._stream.seek(self)
-
-            if issubclass(self.type, Char):
-                # this makes the assumption that a char pointer is a null-terminated string
-                value = self.type._read_0(self._stream, self._context)
-            else:
-                value = self.type._read(self._stream, self._context)
-
-            self._stream.seek(position)
-            self._value = value
-
-        return self._value
+        if not self:
+            raise NullPointerDereference("Dereferencing null pointer")
+        
+        if self._stream is None:
+            raise ValueError("No stream available for dereferencing")
+            
+        self._stream.seek(int(self))
+        return self.type._read(self._stream, self._context)

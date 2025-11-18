@@ -8,7 +8,8 @@ from dissect.cstruct.types.base import BaseType
 class Void(BaseType):
     """Void type."""
 
-    def __bool__(self) -> bool:
+    def __bool__(self) ->bool:
+        """TODO: Implement this function"""
         return False
 
     def __eq__(self, value: object) -> bool:
