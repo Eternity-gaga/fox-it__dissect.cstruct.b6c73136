@@ -278,9 +278,35 @@ class BaseArray(BaseType):
 
 
 class Array(list[T], BaseArray):
+
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[T]:
-        return cls(super()._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[T]:
+        """Read an array from a stream.
+        
+        Args:
+            stream: The stream to read from.
+            context: Optional reading context.
+            
+        Returns:
+            The read array of values.
+        """
+        if cls.null_terminated:
+            return cls.type._read_0(stream, context)
+
+        if isinstance(cls.num_entries, int):
+            num = max(0, cls.num_entries)
+        elif cls.num_entries is None:
+            num = EOF
+        elif isinstance(cls.num_entries, Expression):
+            try:
+                num = max(0, cls.num_entries.evaluate(context))
+            except Exception:
+                if cls.num_entries.expression != "EOF":
+                    raise
+                num = EOF
+
+        return cls.type._read_array(stream, num, context)
 
 
 def _is_readable_type(value: object) -> bool:
