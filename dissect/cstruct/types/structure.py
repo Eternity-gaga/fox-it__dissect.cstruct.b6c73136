@@ -619,7 +619,12 @@ class UnionProxy:
     def __getattr__(self, attr: str) -> Any:
         return getattr(self.__target__, attr)
 
-    def __setattr__(self, attr: str, value: Any) -> None:
+    def __setattr__(self, attr: str, value: Any) ->None:
+        """Set an attribute on the proxied target and rebuild the parent union."""
+        if attr in ('__union__', '__attr__', '__target__'):
+            object.__setattr__(self, attr, value)
+            return
+    
         setattr(self.__target__, attr, value)
         self.__union__._rebuild(self.__attr__)
 
