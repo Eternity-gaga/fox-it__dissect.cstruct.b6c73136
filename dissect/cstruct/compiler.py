@@ -97,15 +97,17 @@ class _ReadSourceGenerator:
         return token
 
     def generate(self) -> MethodType:
+        """Generate a compiled read method for the structure."""
         source = self.generate_source()
-        symbols = {token: field.type for token, field in self.field_map.items()}
-
-        code = python_compile(source, f"<compiled {self.name or 'anonymous'}._read>", "exec")
-        exec(code, {"BitBuffer": BitBuffer, "_struct": _struct, **symbols}, d := {})
-        obj = d.popitem()[1]
-        obj.__source__ = source
-
-        return classmethod(obj)
+        code = python_compile(source, "<generated>", "exec")
+        namespace = {
+            "BitBuffer": BitBuffer,
+            "_struct": _struct,
+            "io": io,
+            "type": type,
+        }
+        exec(code, namespace)
+        return namespace["_read"]
 
     def generate_source(self) -> str:
         preamble = """
