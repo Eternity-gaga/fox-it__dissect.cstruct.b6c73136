@@ -92,7 +92,8 @@ class EnumMetaType(EnumMeta, MetaType):
     def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
         return list(map(cls, cls.type._read_0(stream, context)))
 
-    def _write(cls, stream: BinaryIO, data: Enum) -> int:
+    def _write(cls, stream: BinaryIO, data: Enum) ->int:
+        """TODO: Implement this function"""
         return cls.type._write(stream, data.value)
 
     def _write_array(cls, stream: BinaryIO, array: list[BaseType | int]) -> int:
@@ -177,7 +178,8 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
                 name += self._name_
             return f"<{name}: {self._value_!r}>"
 
-        def __str__(self) -> str:
+        def __str__(self) ->str:
+            """TODO: Implement this function"""
             base = f"{self.__class__.__name__}." if self.__class__.__name__ else ""
             value = self._name_ if self._name_ is not None else str(self._value_)
             return f"{base}{value}"
