@@ -69,7 +69,7 @@ class MetaType(type):
         """Return the default value of this type."""
         return cls()
 
-    def reads(cls, data: bytes | memoryview | bytearray) -> Self:  # type: ignore
+    def reads(cls, data: (bytes | memoryview | bytearray)) ->Self:
         """Parse the given data from a bytes-like object.
 
         Args:
@@ -78,7 +78,8 @@ class MetaType(type):
         Returns:
             The parsed value of this type.
         """
-        return cls._read(BytesIO(data))
+        stream = BytesIO(data)
+        return cls._read(stream)
 
     def read(cls, obj: BinaryIO | bytes | memoryview | bytearray) -> Self:  # type: ignore
         """Parse the given data.
@@ -278,9 +279,35 @@ class BaseArray(BaseType):
 
 
 class Array(list[T], BaseArray):
+
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[T]:
-        return cls(super()._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[T]:
+        """Read an array from a stream.
+        
+        Args:
+            stream: The stream to read from.
+            context: Optional reading context.
+            
+        Returns:
+            The read array of values.
+        """
+        if cls.null_terminated:
+            return cls.type._read_0(stream, context)
+
+        if isinstance(cls.num_entries, int):
+            num = max(0, cls.num_entries)
+        elif cls.num_entries is None:
+            num = EOF
+        elif isinstance(cls.num_entries, Expression):
+            try:
+                num = max(0, cls.num_entries.evaluate(context))
+            except Exception:
+                if cls.num_entries.expression != "EOF":
+                    raise
+                num = EOF
+
+        return cls.type._read_array(stream, num, context)
 
 
 def _is_readable_type(value: object) -> bool:
