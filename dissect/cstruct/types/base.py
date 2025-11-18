@@ -50,9 +50,19 @@ class MetaType(type):
 
         return type.__call__(cls, *args, **kwargs)
 
-    def __getitem__(cls, num_entries: int | Expression | None) -> type[BaseArray]:
+    def __getitem__(cls, num_entries: (int | Expression | None)) ->type[BaseArray]:
         """Create a new array with the given number of entries."""
-        return cls.cs._make_array(cls, num_entries)
+        return type(
+            f"{cls.__name__}_Array",
+            (cls.ArrayType,),
+            {
+                "type": cls,
+                "num_entries": num_entries,
+                "null_terminated": num_entries is None,
+                "dynamic": not isinstance(num_entries, int),
+                "size": cls.size * num_entries if isinstance(num_entries, int) and cls.size is not None else None,
+            },
+        )
 
     def __len__(cls) -> int:
         """Return the byte size of the type."""

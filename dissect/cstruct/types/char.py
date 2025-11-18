@@ -12,8 +12,9 @@ class CharArray(bytes, BaseArray):
     """Character array type for reading and writing byte strings."""
 
     @classmethod
-    def __default__(cls) -> Self:
-        return type.__call__(cls, b"\x00" * (0 if cls.dynamic or cls.null_terminated else cls.num_entries))
+    def __default__(cls) ->Self:
+        """TODO: Implement this function"""
+        return type.__call__(cls, b"")
 
     @classmethod
     def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
