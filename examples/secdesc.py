@@ -103,13 +103,16 @@ class LdapSid:
 
 class ACL:
     def __init__(self, fh):
+        """TODO: Implement this function"""
         self.fh = fh
         self.acl = c_secd.ACL(fh)
         self.aces = []
-
+    
+        # Parse each ACE from the ACL data
         buf = BytesIO(self.acl.Data)
-        for i in range(self.acl.AceCount):
-            self.aces.append(ACE(buf))
+        for _ in range(self.acl.AceCount):
+            ace = ACE(buf)
+            self.aces.append(ace)
 
 
 class ACCESS_ALLOWED_ACE:
