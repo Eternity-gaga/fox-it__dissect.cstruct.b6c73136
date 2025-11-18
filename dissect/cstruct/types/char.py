@@ -13,22 +13,24 @@ class CharArray(bytes, BaseArray):
 
     @classmethod
     def __default__(cls) -> Self:
-        return type.__call__(cls, b"\x00" * (0 if cls.dynamic or cls.null_terminated else cls.num_entries))
+        """Return default empty bytes array."""
+        return type.__call__(cls, b"")
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
-        return type.__call__(cls, super()._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None) = None) -> Self:
+        """Read bytes from stream and return CharArray instance."""
+        if cls.count == 0:
+            return cls.__default__()
+
+        data = stream.read(-1 if cls.count == EOF else cls.count)
+        if cls.count != EOF and len(data) != cls.count:
+            raise EOFError(f"Read {len(data)} bytes, but expected {cls.count}")
+
+        return type.__call__(cls, data)
 
     @classmethod
     def _write(cls, stream: BinaryIO, data: bytes) -> int:
-        if isinstance(data, list) and data and isinstance(data[0], int):
-            data = bytes(data)
-
-        elif isinstance(data, str):
-            data = data.encode("latin-1")
-
-        if cls.null_terminated:
-            return stream.write(data + b"\x00")
+        """Write bytes to stream and return number of bytes written."""
         return stream.write(data)
 
 
