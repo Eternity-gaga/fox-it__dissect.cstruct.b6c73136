@@ -579,38 +579,46 @@ def ctypes(structure: type[Structure]) -> type[_ctypes.Structure]:
     return type(structure.__name__, (_ctypes.Structure,), {"_fields_": fields})
 
 
-def ctypes_type(type_: type[BaseType]) -> Any:
-    mapping = {
-        "b": _ctypes.c_int8,
-        "B": _ctypes.c_uint8,
-        "h": _ctypes.c_int16,
-        "H": _ctypes.c_uint16,
-        "i": _ctypes.c_int32,
-        "I": _ctypes.c_uint32,
-        "q": _ctypes.c_int64,
-        "Q": _ctypes.c_uint64,
-        "f": _ctypes.c_float,
-        "d": _ctypes.c_double,
-    }
-
-    if issubclass(type_, Packed) and type_.packchar in mapping:
-        return mapping[type_.packchar]
-
-    if issubclass(type_, Char):
-        return _ctypes.c_char
-
-    if issubclass(type_, Wchar):
-        return _ctypes.c_wchar
-
-    if issubclass(type_, BaseArray):
-        subtype = ctypes_type(type_.type)
-        return subtype * type_.num_entries
-
-    if issubclass(type_, Pointer):
-        subtype = ctypes_type(type_.type)
-        return _ctypes.POINTER(subtype)
-
-    if issubclass(type_, Structure):
-        return ctypes(type_)
-
-    raise NotImplementedError(f"Type not implemented: {type_.__class__.__name__}")
+def ctypes_type(type_: type[BaseType]) ->Any:
+    """Convert a cstruct type to its ctypes equivalent."""
+    if isinstance(type_, type):
+        if issubclass(type_, Packed):
+            if type_.__name__ == "int8":
+                return _ctypes.c_int8
+            elif type_.__name__ == "uint8":
+                return _ctypes.c_uint8
+            elif type_.__name__ == "int16":
+                return _ctypes.c_int16
+            elif type_.__name__ == "uint16":
+                return _ctypes.c_uint16
+            elif type_.__name__ == "int32":
+                return _ctypes.c_int32
+            elif type_.__name__ == "uint32":
+                return _ctypes.c_uint32
+            elif type_.__name__ == "int64":
+                return _ctypes.c_int64
+            elif type_.__name__ == "uint64":
+                return _ctypes.c_uint64
+            elif type_.__name__ == "float":
+                return _ctypes.c_float
+            elif type_.__name__ == "double":
+                return _ctypes.c_double
+        elif issubclass(type_, Char):
+            return _ctypes.c_char
+        elif issubclass(type_, Wchar):
+            return _ctypes.c_wchar
+        elif issubclass(type_, Void):
+            return _ctypes.c_void_p
+        elif issubclass(type_, Pointer):
+            return _ctypes.POINTER(ctypes_type(type_.type))
+        elif issubclass(type_, BaseArray):
+            if type_.num_entries is None:
+                # Variable length array - use pointer
+                return _ctypes.POINTER(ctypes_type(type_.type))
+            else:
+                return ctypes_type(type_.type) * type_.num_entries
+        elif issubclass(type_, (Structure, Union)):
+            return ctypes(type_)
+    
+    # Default case for unknown types
+    return _ctypes.c_void_p
