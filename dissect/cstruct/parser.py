@@ -245,14 +245,25 @@ class TokenParser(Parser):
         return st
 
     def _lookup(self, tokens: TokenConsumer) -> None:
-        # Just like enums, we cheat and have the entire lookup in the token
-        ltok = tokens.consume()
-
+        """Parse a lookup table definition and store it in the cstruct instance."""
+        lookup_token = tokens.consume()
         pattern = self.TOK.patterns[self.TOK.LOOKUP]
-        # Dirty trick because the regex expects a ; but we don't want it to be part of the value
-        m = pattern.match(ltok.value + ";")
-        d = ast.literal_eval(m.group(2))
-        self.cstruct.lookups[m.group(1)] = {self.cstruct.consts[k]: v for k, v in d.items()}
+        match = pattern.match(lookup_token.value).groupdict()
+    
+        name = match["name"]
+        value_dict = ast.literal_eval(match["value"])
+    
+        # Resolve keys using cstruct constants
+        resolved_dict = {}
+        for k, v in value_dict.items():
+            try:
+                resolved_key = self.cstruct.consts[k]
+            except KeyError:
+                resolved_key = k
+            resolved_dict[resolved_key] = v
+    
+        self.cstruct.lookups[name] = resolved_dict
+        tokens.eol()
 
     def _parse_field(self, tokens: TokenConsumer) -> Field:
         type_ = None
