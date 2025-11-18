@@ -69,7 +69,7 @@ class MetaType(type):
         """Return the default value of this type."""
         return cls()
 
-    def reads(cls, data: bytes | memoryview | bytearray) -> Self:  # type: ignore
+    def reads(cls, data: (bytes | memoryview | bytearray)) ->Self:
         """Parse the given data from a bytes-like object.
 
         Args:
@@ -78,7 +78,8 @@ class MetaType(type):
         Returns:
             The parsed value of this type.
         """
-        return cls._read(BytesIO(data))
+        stream = BytesIO(data)
+        return cls._read(stream)
 
     def read(cls, obj: BinaryIO | bytes | memoryview | bytearray) -> Self:  # type: ignore
         """Parse the given data.
@@ -279,8 +280,18 @@ class BaseArray(BaseType):
 
 class Array(list[T], BaseArray):
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[T]:
-        return cls(super()._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None) ->list[
+        T]:
+        """Read an array of values from the stream.
+    
+        Args:
+            stream: The binary stream to read from
+            context: Optional context dictionary for variable resolution
+        
+        Returns:
+            A list of values of type T read from the stream
+        """
+        return super()._read(stream, context)
 
 
 def _is_readable_type(value: object) -> bool:
