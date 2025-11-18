@@ -74,10 +74,11 @@ class TokenParser(Parser):
         return TOK
 
     def _identifier(self, tokens: TokenConsumer) -> str:
-        idents = []
-        while tokens.next == self.TOK.IDENTIFIER:
-            idents.append(tokens.consume())
-        return " ".join([i.value for i in idents])
+        """Consume and return an identifier token from the token stream."""
+        token = tokens.consume()
+        if token != self.TOK.IDENTIFIER:
+            raise ParserError(f"line {self._lineno(token)}: expected identifier, got {token.token}")
+        return token.value
 
     def _constant(self, tokens: TokenConsumer) -> None:
         const = tokens.consume()
