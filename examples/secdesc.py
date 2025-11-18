@@ -97,9 +97,22 @@ class LdapSid:
             self.ldap_sid = in_obj
 
     def __repr__(self):
-        authority = bytearray(self.ldap_sid.IdentifierAuthority.Value)[5]
-        sub_authority = "-".join(f"{v}" for v in self.ldap_sid.SubAuthority)
-        return f"S-{self.ldap_sid.Revision}-{authority}-{sub_authority}"
+        """TODO: Implement this function"""
+        sid = self.ldap_sid
+        # Convert the 6-byte identifier authority to an integer
+        authority = int.from_bytes(sid.IdentifierAuthority.Value, byteorder='big')
+    
+        # Create the SID string components
+        components = [
+            f"S-{sid.Revision}",
+            f"{authority}"
+        ]
+    
+        # Add all sub-authorities
+        components.extend(str(sub) for sub in sid.SubAuthority)
+    
+        # Join all components with hyphens
+        return "-".join(components)
 
 class ACL:
     def __init__(self, fh):
