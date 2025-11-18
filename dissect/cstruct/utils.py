@@ -228,7 +228,8 @@ def pack(value: int, size: int | None = None, endian: str = "little") -> bytes:
     return value.to_bytes(size, ENDIANNESS_MAP.get(endian, endian), signed=value < 0)
 
 
-def unpack(value: bytes, size: int | None = None, endian: str = "little", sign: bool = False) -> int:
+def unpack(value: bytes, size: (int | None)=None, endian: str='little',
+    sign: bool=False) ->int:
     """Unpack an integer value from a given bit size, endianness and sign.
 
     Arguments:
@@ -237,9 +238,9 @@ def unpack(value: bytes, size: int | None = None, endian: str = "little", sign: 
         endian: Endianness to use (little, big, network, <, > or !)
         sign: Signedness of the integer.
     """
-    if size and len(value) != size // 8:
-        raise ValueError(f"Invalid byte value, expected {size // 8} bytes, got {len(value)} bytes")
-    return int.from_bytes(value, ENDIANNESS_MAP.get(endian, endian), signed=sign)
+    byte_size = (size + 7) // 8 if size is not None else len(value)
+    endian = ENDIANNESS_MAP.get(endian, endian)
+    return int.from_bytes(value[:byte_size], byteorder=endian, signed=sign)
 
 
 def p8(value: int, endian: str = "little") -> bytes:
@@ -262,7 +263,7 @@ def p16(value: int, endian: str = "little") -> bytes:
     return pack(value, 16, endian)
 
 
-def p32(value: int, endian: str = "little") -> bytes:
+def p32(value: int, endian: str='little') ->bytes:
     """Pack a 32 bit integer.
 
     Arguments:
