@@ -554,11 +554,13 @@ class Token:
         self.value = value
         self.match = match
 
-    def __eq__(self, other: object) -> bool:
-        if isinstance(other, Token):
-            other = other.token
-
-        return self.token == other
+    def __eq__(self, other: object) ->bool:
+        """TODO: Implement this function"""
+        if not isinstance(other, Token):
+            return False
+        return (self.token == other.token and 
+                self.value == other.value and 
+                (self.match.string == other.match.string if self.match and other.match else self.match == other.match))
 
     def __ne__(self, other: object) -> bool:
         return not self == other
