@@ -399,17 +399,26 @@ class CStyleParser(Parser):
         super().__init__(cs)
 
     def _constants(self, data: str) -> None:
-        r = re.finditer(r"#define\s+(?P<name>[^\s]+)\s+(?P<value>[^\r\n]+)\s*\n", data)
+        """Parse constant definitions from the input data."""
+        r = re.finditer(r"#define\s+(?P<name>[^\s]+)\s+(?P<value>[^\r\n]+)\s*", data)
         for t in r:
             d = t.groupdict()
-            v = d["value"].rsplit("//")[0]
-
+            value = d["value"]
+        
             try:
-                v = ast.literal_eval(v)
+                # First try to evaluate as a literal
+                value = ast.literal_eval(value)
             except (ValueError, SyntaxError):
                 pass
-
-            self.cstruct.consts[d["name"]] = v
+        
+            if isinstance(value, str):
+                try:
+                    # Try to evaluate as an expression
+                    value = Expression(self.cstruct, value).evaluate()
+                except (ExpressionParserError, ExpressionTokenizerError):
+                    pass
+        
+            self.cstruct.consts[d["name"]] = value
 
     def _enums(self, data: str) -> None:
         r = re.finditer(
