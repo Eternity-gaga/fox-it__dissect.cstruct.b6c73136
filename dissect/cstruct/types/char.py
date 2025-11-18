@@ -20,15 +20,8 @@ class CharArray(bytes, BaseArray):
         return type.__call__(cls, super()._read(stream, context))
 
     @classmethod
-    def _write(cls, stream: BinaryIO, data: bytes) -> int:
-        if isinstance(data, list) and data and isinstance(data[0], int):
-            data = bytes(data)
-
-        elif isinstance(data, str):
-            data = data.encode("latin-1")
-
-        if cls.null_terminated:
-            return stream.write(data + b"\x00")
+    def _write(cls, stream: BinaryIO, data: bytes) ->int:
+        """TODO: Implement this function"""
         return stream.write(data)
 
 
