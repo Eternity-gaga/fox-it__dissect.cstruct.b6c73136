@@ -411,48 +411,65 @@ class CStyleParser(Parser):
 
             self.cstruct.consts[d["name"]] = v
 
-    def _enums(self, data: str) -> None:
+    def _enums(self, data: str) ->None:
+        """Parse enum definitions from C-style code and add them to cstruct."""
+        # Pattern to match both regular enums and flag enums
         r = re.finditer(
-            r"(?P<enumtype>enum|flag)\s+(?P<name>[^\s:{]+)\s*(:\s*(?P<type>[^\s]+)\s*)?\{(?P<values>[^}]+)\}\s*;",
+            r"(?P<enumtype>enum|flag)\s+(?P<name>[^\s:{]+)?\s*(:\s*(?P<type>[^{]+?)\s*)?\{(?P<values>[^}]+)\}\s*(?=;)",
             data,
         )
-        for t in r:
-            d = t.groupdict()
+    
+        for match in r:
+            d = match.groupdict()
             enumtype = d["enumtype"]
-
-            nextval = 0
+            name = d["name"].strip() if d["name"] else None
+            enum_type = d["type"].strip() if d["type"] else "uint32"
+            values_str = d["values"].strip()
+        
+            next_val = 0
             if enumtype == "flag":
-                nextval = 1
-
+                next_val = 1
+            
             values = {}
-            for line in d["values"].split("\n"):
-                line, _, _ = line.partition("//")
-                for v in line.split(","):
-                    key, _, val = v.partition("=")
+            for line in values_str.splitlines():
+                for value in line.split(","):
+                    value = value.strip()
+                    if not value:
+                        continue
+                    
+                    key, _, val = value.partition("=")
                     key = key.strip()
                     val = val.strip()
+                
                     if not key:
                         continue
-
-                    val = nextval if not val else Expression(self.cstruct, val).evaluate()
-
+                    
+                    if not val:
+                        val = next_val
+                    else:
+                        try:
+                            val = ast.literal_eval(val)
+                        except (ValueError, SyntaxError):
+                            val = Expression(self.cstruct, val).evaluate(values)
+                
                     if enumtype == "flag":
                         high_bit = val.bit_length() - 1
-                        nextval = 2 ** (high_bit + 1)
+                        next_val = 2 ** (high_bit + 1)
                     else:
-                        nextval = val + 1
-
+                        next_val = val + 1
+                    
                     values[key] = val
-
-            if not d["type"]:
-                d["type"] = "uint32"
-
-            factory = self.cstruct._make_enum
-            if enumtype == "flag":
-                factory = self.cstruct._make_flag
-
-            enum = factory(d["name"], self.cstruct.resolve(d["type"]), values)
-            self.cstruct.add_type(enum.__name__, enum)
+        
+            # Create the appropriate enum type
+            factory = self.cstruct._make_flag if enumtype == "flag" else self.cstruct._make_enum
+            enum = factory(name or "", self.cstruct.resolve(enum_type), values)
+        
+            if not enum.__name__:
+                # Anonymous enum - add values directly to constants
+                self.cstruct.consts.update(enum.__members__)
+            else:
+                # Named enum - add as a type
+                self.cstruct.add_type(enum.__name__, enum)
 
     def _structs(self, data: str) -> None:
         r = re.finditer(
