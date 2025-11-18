@@ -72,11 +72,14 @@ class Char(bytes, BaseType):
         return type.__call__(cls, b"".join(buf))
 
     @classmethod
-    def _write(cls, stream: BinaryIO, data: bytes | int | str) -> int:
+    def _write(cls, stream: BinaryIO, data: (bytes | int | str)) ->int:
+        """TODO: Implement this function"""
         if isinstance(data, int):
-            data = chr(data)
-
-        if isinstance(data, str):
+            data = bytes([data])
+        elif isinstance(data, str):
             data = data.encode("latin-1")
-
+    
+        if len(data) != 1:
+            raise ValueError(f"Char type expects exactly 1 byte, got {len(data)}")
+    
         return stream.write(data)
