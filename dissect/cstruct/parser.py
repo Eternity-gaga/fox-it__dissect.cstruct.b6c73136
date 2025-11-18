@@ -80,23 +80,28 @@ class TokenParser(Parser):
         return " ".join([i.value for i in idents])
 
     def _constant(self, tokens: TokenConsumer) -> None:
-        const = tokens.consume()
+        """Process a #define constant declaration."""
+        define_token = tokens.consume()
         pattern = self.TOK.patterns[self.TOK.DEFINE]
-        match = pattern.match(const.value).groupdict()
-
-        value = match["value"]
+        match = pattern.match(define_token.value)
+        if not match:
+            raise ParserError(f"line {self._lineno(define_token)}: invalid #define syntax")
+    
+        name = match.group('name')
+        value = match.group('value').strip()
+    
         try:
-            value = ast.literal_eval(value)
+            # First try to parse as a literal
+            evaluated = ast.literal_eval(value)
         except (ValueError, SyntaxError):
-            pass
-
-        if isinstance(value, str):
             try:
-                value = Expression(self.cstruct, value).evaluate()
-            except (ExpressionParserError, ExpressionTokenizerError):
-                pass
-
-        self.cstruct.consts[match["name"]] = value
+                # If that fails, try to evaluate as an expression
+                evaluated = Expression(self.cstruct, value).evaluate()
+            except Exception as e:
+                raise ParserError(f"line {self._lineno(define_token)}: could not evaluate constant value: {e}")
+    
+        self.cstruct.consts[name] = evaluated
+        tokens.eol()
 
     def _enum(self, tokens: TokenConsumer) -> None:
         # We cheat with enums because the entire enum is in the token
