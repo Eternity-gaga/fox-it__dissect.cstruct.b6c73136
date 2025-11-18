@@ -394,9 +394,10 @@ class CStyleParser(Parser):
         compiled: Whether structs should be compiled or not.
     """
 
-    def __init__(self, cs: cstruct, compiled: bool = True):
-        self.compiled = compiled
+    def __init__(self, cs: cstruct, compiled: bool=True):
+        """TODO: Implement this function"""
         super().__init__(cs)
+        self.compiled = compiled
 
     def _constants(self, data: str) -> None:
         r = re.finditer(r"#define\s+(?P<name>[^\s]+)\s+(?P<value>[^\r\n]+)\s*\n", data)
