@@ -811,7 +811,7 @@ def _generate_union__init__(fields: list[Field]) -> FunctionType:
     )
 
 
-def _generate__eq__(fields: list[str]) -> FunctionType:
+def _generate__eq__(fields: list[str]) ->FunctionType:
     """Generates an ``__eq__`` method for a class with the specified fields.
 
     Args:
