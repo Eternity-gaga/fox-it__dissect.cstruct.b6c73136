@@ -261,87 +261,44 @@ class _ReadSourceGenerator:
         yield dedent(template)
 
     def _generate_packed(self, fields: list[Field]) -> Iterator[str]:
+        """Generate code for reading packed binary data from a stream for the given fields."""
         info = list(_generate_struct_info(self.cs, fields, self.align))
-        reads = []
+        if not info:
+            return
 
-        size = 0
-        slice_index = 0
-        for field, count, _ in info:
+        fmt = _optimize_struct_fmt(info)
+        if not fmt:
+            return
+
+        # Generate the struct unpack code
+        token = f"_{self._token_id}"
+        self._token_id += 1
+        yield f"{token} = _struct.unpack('{fmt}', stream.read(_struct.calcsize('{fmt}')))"
+    
+        # Generate field assignments
+        pos = 0
+        for field, count, char in info:
             if field is None:
-                # Padding
-                size += count
+                pos += count
+                continue
+
+            if char == 'x':
+                pos += count
                 continue
 
             field_type = field.type
-            read_type = _get_read_type(self.cs, field_type)
+            if issubclass(field_type, (Enum, Flag)):
+                field_type = field_type.type
 
-            if issubclass(field_type, (Array, CharArray, WcharArray)):
-                count = field_type.num_entries
-                read_type = _get_read_type(self.cs, field_type.type)
-
-                if issubclass(read_type, (Char, Wchar, Int)):
-                    count *= read_type.size
-                    getter = f"buf[{size}:{size + count}]"
+            if issubclass(field_type, Packed):
+                if count > 1:
+                    yield f"r['{field._name}'] = {token}[{pos}:{pos + count}]"
+                    pos += count
                 else:
-                    getter = f"data[{slice_index}:{slice_index + count}]"
-                    slice_index += count
-            elif issubclass(read_type, (Char, Wchar, Int)):
-                getter = f"buf[{size}:{size + read_type.size}]"
+                    yield f"r['{field._name}'] = {token}[{pos}]"
+                    pos += 1
             else:
-                getter = f"data[{slice_index}]"
-                slice_index += 1
-
-            if issubclass(read_type, (Wchar, Int)):
-                # Types that parse bytes further down to their own type
-                parser_template = "{type}({getter})"
-            else:
-                # All other types can be simply intialized
-                parser_template = "type.__call__({type}, {getter})"
-
-            # Create the final reading code
-            if issubclass(field_type, Array):
-                reads.append(f"_t = {self._map_field(field)}")
-                reads.append("_et = _t.type")
-
-                if issubclass(field_type.type, Int):
-                    reads.append(f"_b = {getter}")
-                    item_parser = parser_template.format(type="_et", getter=f"_b[i:i + {field_type.type.size}]")
-                    list_comp = f"[{item_parser} for i in range(0, {count}, {field_type.type.size})]"
-                elif issubclass(field_type.type, Pointer):
-                    item_parser = "_et.__new__(_et, e, stream, r)"
-                    list_comp = f"[{item_parser} for e in {getter}]"
-                else:
-                    item_parser = parser_template.format(type="_et", getter="e")
-                    list_comp = f"[{item_parser} for e in {getter}]"
-
-                parser = f"type.__call__(_t, {list_comp})"
-            elif issubclass(field_type, CharArray):
-                parser = f"type.__call__({self._map_field(field)}, {getter})"
-            elif issubclass(field_type, Pointer):
-                reads.append(f"_pt = {self._map_field(field)}")
-                parser = f"_pt.__new__(_pt, {getter}, stream, r)"
-            else:
-                parser = parser_template.format(type=self._map_field(field), getter=getter)
-
-            reads.append(f'r["{field._name}"] = {parser}')
-            reads.append(f's["{field._name}"] = {field_type.size}')
-            reads.append("")  # Generates a newline in the resulting code
-
-            size += field_type.size
-
-        fmt = _optimize_struct_fmt(info)
-        if fmt == "x" or (len(fmt) == 2 and fmt[1] == "x"):
-            unpack = ""
-        else:
-            unpack = f'data = _struct(cls.cs.endian, "{fmt}").unpack(buf)\n'
-
-        template = f"""
-        buf = stream.read({size})
-        if len(buf) != {size}: raise EOFError()
-        {unpack}
-        """
-
-        yield dedent(template) + "\n".join(reads)
+                pos += count
 
 
 def _generate_struct_info(cs: cstruct, fields: list[Field], align: bool = False) -> Iterator[tuple[Field, int, str]]:
