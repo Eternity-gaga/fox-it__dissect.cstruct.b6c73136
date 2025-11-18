@@ -820,7 +820,7 @@ def _generate__eq__(fields: list[str]) -> FunctionType:
     return _patch_attributes(_make__eq__(len(fields)), fields, 1)
 
 
-def _generate__bool__(fields: list[str]) -> FunctionType:
+def _generate__bool__(fields: list[str]) ->FunctionType:
     """Generates a ``__bool__`` method for a class with the specified fields.
 
     Args:
