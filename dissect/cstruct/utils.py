@@ -252,7 +252,7 @@ def p8(value: int, endian: str = "little") -> bytes:
     return pack(value, 8, endian)
 
 
-def p16(value: int, endian: str = "little") -> bytes:
+def p16(value: int, endian: str='little') ->bytes:
     """Pack a 16 bit integer.
 
     Arguments:
@@ -262,7 +262,7 @@ def p16(value: int, endian: str = "little") -> bytes:
     return pack(value, 16, endian)
 
 
-def p32(value: int, endian: str = "little") -> bytes:
+def p32(value: int, endian: str='little') ->bytes:
     """Pack a 32 bit integer.
 
     Arguments:
