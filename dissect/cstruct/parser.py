@@ -25,6 +25,7 @@ class Parser:
     """
 
     def __init__(self, cs: cstruct):
+        """Initialize the parser with a cstruct instance."""
         self.cstruct = cs
 
     def parse(self, data: str) -> None:
@@ -33,7 +34,7 @@ class Parser:
         Args:
             data: Data to parse definitions from, usually a string.
         """
-        raise NotImplementedError
+        raise NotImplementedError("Subclasses must implement parse()")
 
 
 class TokenParser(Parser):
