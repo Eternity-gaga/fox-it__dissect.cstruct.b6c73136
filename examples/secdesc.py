@@ -181,39 +181,68 @@ class ACCESS_MASK:
 
 
 class ACE:
-    CONTAINER_INHERIT_ACE = 0x01
-    FAILED_ACCESS_ACE_FLAG = 0x80
-    INHERIT_ONLY_ACE = 0x08
-    INHERITED_ACE = 0x10
-    NO_PROPAGATE_INHERIT_ACE = 0x04
-    OBJECT_INHERIT_ACE = 0x01
-    SUCCESSFUL_ACCESS_ACE_FLAG = 0x04
+    CONTAINER_INHERIT_ACE = 1
+    FAILED_ACCESS_ACE_FLAG = 128
+    INHERIT_ONLY_ACE = 8
+    INHERITED_ACE = 16
+    NO_PROPAGATE_INHERIT_ACE = 4
+    OBJECT_INHERIT_ACE = 1
+    SUCCESSFUL_ACCESS_ACE_FLAG = 4
 
     def __init__(self, fh):
         self.fh = fh
         self.ace = c_secd.ACE(fh)
         self.acedata = None
-        buf = BytesIO(self.ace.Data)
-        if self.ace.AceType == 0x00:
-            # ACCESS_ALLOWED_ACE
-            self.acedata = ACCESS_ALLOWED_ACE(buf)
-        elif self.ace.AceType == 0x05:
-            # ACCESS_ALLOWED_OBJECT_ACE
-            self.acedata = ACCESS_ALLOWED_OBJECT_ACE(buf)
-        elif self.ace.AceType == 0x01:
-            # ACCESS_DENIED_ACE
-            self.acedata = ACCESS_DENIED_ACE(buf)
-        elif self.ace.AceType == 0x06:
-            # ACCESS_DENIED_OBJECT_ACE
-            self.acedata = ACCESS_DENIED_OBJECT_ACE(buf)
-        # else:
-        #     print 'Unsupported type %d' % self.ace.AceType
 
-        if self.acedata:
-            self.mask = ACCESS_MASK(self.acedata.data.Mask)
+        # Save current position to return after reading
+        pos = fh.tell()
+        
+        # Read the ACE data based on type
+        if self.ace.AceType == 0x00:  # ACCESS_ALLOWED_ACE_TYPE
+            self.acedata = ACCESS_ALLOWED_ACE(fh)
+        elif self.ace.AceType == 0x01:  # ACCESS_DENIED_ACE_TYPE
+            self.acedata = ACCESS_DENIED_ACE(fh)
+        elif self.ace.AceType == 0x05:  # ACCESS_ALLOWED_OBJECT_ACE_TYPE
+            self.acedata = ACCESS_ALLOWED_OBJECT_ACE(fh)
+        elif self.ace.AceType == 0x06:  # ACCESS_DENIED_OBJECT_ACE_TYPE
+            self.acedata = ACCESS_DENIED_OBJECT_ACE(fh)
+        
+        # Return to original position
+        fh.seek(pos + self.ace.AceSize)
 
     def __repr__(self):
-        return repr(self.ace)
+        ace_types = {
+            0x00: "ACCESS_ALLOWED",
+            0x01: "ACCESS_DENIED",
+            0x05: "ACCESS_ALLOWED_OBJECT",
+            0x06: "ACCESS_DENIED_OBJECT"
+        }
+        
+        flags = []
+        if self.ace.AceFlags & self.OBJECT_INHERIT_ACE:
+            flags.append("OBJECT_INHERIT")
+        if self.ace.AceFlags & self.CONTAINER_INHERIT_ACE:
+            flags.append("CONTAINER_INHERIT")
+        if self.ace.AceFlags & self.NO_PROPAGATE_INHERIT_ACE:
+            flags.append("NO_PROPAGATE")
+        if self.ace.AceFlags & self.INHERIT_ONLY_ACE:
+            flags.append("INHERIT_ONLY")
+        if self.ace.AceFlags & self.INHERITED_ACE:
+            flags.append("INHERITED")
+        if self.ace.AceFlags & self.SUCCESSFUL_ACCESS_ACE_FLAG:
+            flags.append("SUCCESSFUL_ACCESS")
+        if self.ace.AceFlags & self.FAILED_ACCESS_ACE_FLAG:
+            flags.append("FAILED_ACCESS")
+            
+        type_str = ace_types.get(self.ace.AceType, f"UNKNOWN({self.ace.AceType})")
+        flags_str = "|".join(flags) if flags else "0"
+        
+        if hasattr(self.acedata, 'sid'):
+            sid_str = str(self.acedata.sid)
+        else:
+            sid_str = "NO_SID"
+            
+        return f"<ACE type={type_str} flags={flags_str} size={self.ace.AceSize} sid={sid_str}>"
 
 
 if __name__ == "__main__":

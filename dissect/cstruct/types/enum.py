@@ -23,7 +23,22 @@ class EnumMetaType(EnumMeta, MetaType):
     type: type[BaseType]
 
     @overload
-    def __call__(cls, value: cstruct, name: str, type_: type[BaseType], *args, **kwargs) -> type[Enum]: ...
+    def __call__(cls, value: cstruct, name: str, type_: type[BaseType], *args,
+        **kwargs) ->type[Enum]:
+        """Create a new Enum class from a cstruct definition."""
+        if not issubclass(type_, int):
+            raise TypeError("Enum can only be created from int type")
+
+        enum_cls = super().__call__(name, *args, **kwargs)
+        enum_cls.cs = value
+        enum_cls.type = type_
+        enum_cls.size = type_.size
+        enum_cls.dynamic = type_.dynamic
+        enum_cls.alignment = type_.alignment
+
+        _fix_alias_members(enum_cls)
+
+        return enum_cls
 
     @overload
     def __call__(cls: type[_S], value: int | BinaryIO | bytes) -> _S: ...
@@ -200,8 +215,9 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
 
     @classmethod
     def _missing_(cls, value: int) -> Self:
-        # Emulate FlagBoundary.KEEP for enum (allow values other than the defined members)
+        """TODO: Implement this function"""
         new_member = int.__new__(cls, value)
-        new_member._name_ = None
         new_member._value_ = value
+        new_member._name_ = None
+        cls._value2member_map_[value] = new_member
         return new_member

@@ -52,7 +52,8 @@ class Pointer(int, BaseType, Generic[T]):
     def __mod__(self, other: int) -> Self:
         return type.__call__(self.__class__, int.__mod__(self, other), self._stream, self._context)
 
-    def __pow__(self, other: int) -> Self:
+    def __pow__(self, other: int) ->Self:
+        """TODO: Implement this function"""
         return type.__call__(self.__class__, int.__pow__(self, other), self._stream, self._context)
 
     def __lshift__(self, other: int) -> Self:
