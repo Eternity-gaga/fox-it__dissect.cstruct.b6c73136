@@ -201,9 +201,13 @@ class cstruct:
         raise AttributeError(f"Invalid attribute: {attr}")
 
     def _next_anonymous(self) -> str:
-        name = f"__anonymous_{self._anonymous_count}__"
+        """Generate a unique name for an anonymous structure or union.
+    
+        Returns:
+            A string in the format "anonymous_{count}" where count is incremented each call.
+        """
         self._anonymous_count += 1
-        return name
+        return f"anonymous_{self._anonymous_count}"
 
     def add_type(self, name: str, type_: type[BaseType] | str, replace: bool = False) -> None:
         """Add a type or type reference.
