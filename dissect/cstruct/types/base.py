@@ -291,16 +291,21 @@ def _is_buffer_type(value: object) -> bool:
     return isinstance(value, (bytes, memoryview, bytearray))
 
 
-def _is_eof(stream: BinaryIO) -> bool:
+def _is_eof(stream: BinaryIO) ->bool:
     """Check if the stream has reached EOF."""
-    pos = stream.tell()
-    stream.read(1)
-
-    if stream.tell() == pos:
+    current_pos = stream.tell()
+    try:
+        # Try to read 1 byte
+        data = stream.read(1)
+        if not data:
+            return True
+        
+        # If we read something, seek back
+        stream.seek(current_pos)
+        return False
+    except:
+        # If any error occurs during read/seek, assume EOF
         return True
-
-    stream.seek(pos)
-    return False
 
 
 # As mentioned in the BaseType class, we correctly set the type here
