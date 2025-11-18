@@ -76,7 +76,9 @@ class Compiler:
 
         return structure
 
-    def compile_read(self, fields: list[Field], name: str | None = None, align: bool = False) -> MethodType:
+    def compile_read(self, fields: list[Field], name: (str | None)=None, align:
+        bool=False) ->MethodType:
+        """TODO: Implement this function"""
         return _ReadSourceGenerator(self.cs, fields, name, align).generate()
 
 
