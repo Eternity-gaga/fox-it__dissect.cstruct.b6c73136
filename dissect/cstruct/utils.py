@@ -272,7 +272,7 @@ def p32(value: int, endian: str = "little") -> bytes:
     return pack(value, 32, endian)
 
 
-def p64(value: int, endian: str = "little") -> bytes:
+def p64(value: int, endian: str='little') ->bytes:
     """Pack a 64 bit integer.
 
     Arguments:
