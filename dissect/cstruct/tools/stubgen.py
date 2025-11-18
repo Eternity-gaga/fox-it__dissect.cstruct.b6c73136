@@ -127,13 +127,10 @@ def generate_typehint(
     return f"{prefix}{type_.__name__}"
 
 
-def generate_generic_stub(
-    type_: type[types.BaseType],
-    name_prefix: str = "",
-    cs_prefix: str = "",
-    module_prefix: str = "",
-) -> str:
-    return f"class {name_prefix}{type_.__name__}({module_prefix}{type_.__base__.__name__}): ...\n"
+def generate_generic_stub(type_: type[types.BaseType], name_prefix: str='',
+    cs_prefix: str='', module_prefix: str='') ->str:
+    """TODO: Implement this function"""
+    return f"class {name_prefix}{type_.__name__}({module_prefix}{type_.__name__}):\n    ..."
 
 
 def generate_enum_stub(
@@ -198,28 +195,36 @@ def setup_logger(verbosity: int) -> None:
     logging.basicConfig(level=level)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        "cstruct-stubify",
-        description="Create .pyi stub files for cstruct definitions",
-        epilog="NOTE: This tool will only generate stubs for the cstruct definitions in a file, not any other Python code. Manual fixups may be required.",  # noqa: E501
-    )
-    parser.add_argument("path", type=Path, help="path to the file or directory to create stubs for")
-    parser.add_argument("-v", "--verbose", action="count", default=0)
+def main() ->None:
+    """TODO: Implement this function"""
+    parser = argparse.ArgumentParser(description="Generate Python type stubs for cstruct definitions")
+    parser.add_argument("input", type=Path, help="Input directory containing cstruct definitions")
+    parser.add_argument("output", type=Path, help="Output directory for generated stub files")
+    parser.add_argument("-v", "--verbose", action="count", default=0, help="Increase verbosity level")
     args = parser.parse_args()
 
     setup_logger(args.verbose)
 
-    path: Path = args.path
-    for file in path.rglob("*.py") if path.is_dir() else [path]:
-        if file.is_file() and file.suffix == ".py":
-            stub = generate_file_stub(file, path)
-            if not stub:
-                continue
+    if not args.input.exists():
+        log.error("Input directory does not exist: %s", args.input)
+        return
 
-            stub_file = file.with_suffix(".pyi")
-            log.info("Writing stub of file %s to %s", file, stub_file.name)
-            stub_file.write_text(stub)
+    args.output.mkdir(parents=True, exist_ok=True)
+
+    for py_file in args.input.glob("**/*.py"):
+        if py_file.name == "__init__.py":
+            continue
+
+        stub_content = generate_file_stub(py_file, args.input)
+        if not stub_content:
+            continue
+
+        relative_path = py_file.relative_to(args.input)
+        stub_path = args.output / relative_path.with_suffix(".pyi")
+
+        log.info("Writing stub file: %s", stub_path)
+        stub_path.parent.mkdir(parents=True, exist_ok=True)
+        stub_path.write_text(stub_content)
 
 
 if __name__ == "__main__":
