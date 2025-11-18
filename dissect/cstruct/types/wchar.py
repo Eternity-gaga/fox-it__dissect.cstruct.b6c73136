@@ -12,8 +12,9 @@ class WcharArray(str, BaseArray):
     __slots__ = ()
 
     @classmethod
-    def __default__(cls) -> WcharArray:
-        return type.__call__(cls, "\x00" * (0 if cls.dynamic or cls.null_terminated else cls.num_entries))
+    def __default__(cls) ->WcharArray:
+        """TODO: Implement this function"""
+        return type.__call__(cls, "")
 
     @classmethod
     def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> WcharArray:
