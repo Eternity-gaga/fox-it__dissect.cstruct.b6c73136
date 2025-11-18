@@ -111,20 +111,26 @@ def generate_cstruct_stub(cs: cstruct, module_prefix: str = "", cls_name: str = 
     return "\n".join(header + body)
 
 
-def generate_typehint(
-    type_: type[types.BaseType],
-    prefix: str = "",
-    module_prefix: str = "",
-) -> str:
-    if issubclass(type_, types.CharArray):
-        return f"{module_prefix}CharArray"
-    if issubclass(type_, types.WcharArray):
-        return f"{module_prefix}WcharArray"
+def generate_typehint(type_: type[types.BaseType], prefix: str='',
+    module_prefix: str='') ->str:
+    """Generate a type hint string for a cstruct type"""
+    if isinstance(type_, str):
+        return type_
+    
+    if issubclass(type_, types.BaseArray):
+        type_hint = generate_typehint(type_.type, prefix, module_prefix)
+        if type_.count == 0:
+            return f"list[{type_hint}]"
+        return f"list[{type_hint}] | {type_hint}[{type_.count}]"
+    
     if issubclass(type_, types.Pointer):
-        return f"{module_prefix}Pointer[{generate_typehint(type_.type, prefix, module_prefix)}]"
-    if issubclass(type_, types.Array):
-        return f"{module_prefix}Array[{generate_typehint(type_.type, prefix, module_prefix)}]"
-    return f"{prefix}{type_.__name__}"
+        type_hint = generate_typehint(type_.type, prefix, module_prefix)
+        return f"{type_hint} | None"
+    
+    if issubclass(type_, types.Structure):
+        return f"{prefix}{type_.__name__}"
+    
+    return f"{module_prefix}{type_.__name__}"
 
 
 def generate_generic_stub(
