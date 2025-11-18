@@ -386,8 +386,11 @@ class Structure(BaseType, metaclass=StructureMetaType):
     def __bytes__(self) -> bytes:
         return self.dumps()
 
-    def __getitem__(self, item: str) -> Any:
-        return getattr(self, item)
+    def __getitem__(self, item: str) ->Any:
+        """TODO: Implement this function"""
+        if item not in self._values:
+            raise KeyError(item)
+        return self._values[item]
 
     def __repr__(self) -> str:
         values = []
