@@ -182,15 +182,13 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
             value = self._name_ if self._name_ is not None else str(self._value_)
             return f"{base}{value}"
 
-    def __eq__(self, other: int | Enum) -> bool:
-        if isinstance(other, Enum) and other.__class__ is not self.__class__:
-            return False
-
-        # Python <= 3.10 compatibility
+    def __eq__(self, other: (int | Enum)) ->bool:
+        """TODO: Implement this function"""
+        if isinstance(other, int):
+            return self.value == other
         if isinstance(other, Enum):
-            other = other.value
-
-        return self.value == other
+            return self.__class__ is other.__class__ and self.value == other.value
+        return False
 
     def __ne__(self, value: int | Enum) -> bool:
         return not self.__eq__(value)
