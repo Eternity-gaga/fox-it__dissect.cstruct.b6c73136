@@ -81,13 +81,14 @@ class Compiler:
 
 
 class _ReadSourceGenerator:
-    def __init__(self, cs: cstruct, fields: list[Field], name: str | None = None, align: bool = False):
+    def __init__(self, cs: cstruct, fields: list[Field], name: (str | None)=
+        None, align: bool=False):
+        """Initialize the read source generator with the given structure information."""
         self.cs = cs
         self.fields = fields
         self.name = name
         self.align = align
-
-        self.field_map: dict[str, Field] = {}
+        self.field_map = {}
         self._token_id = 0
 
     def _map_field(self, field: Field) -> str:
