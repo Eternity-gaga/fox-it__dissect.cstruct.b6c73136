@@ -35,8 +35,9 @@ class ExpressionTokenizer:
     def hexdigit(self, token: str) -> bool:
         return token in string.hexdigits
 
-    def operator(self, token: str) -> bool:
-        return token in {"*", "/", "+", "-", "%", "&", "^", "|", "(", ")", "~"}
+    def operator(self, token: str) ->bool:
+        """TODO: Implement this function"""
+        return token in {"|", "^", "&", "<<", ">>", "+", "-", "*", "/", "%", "u", "~"}
 
     def match(
         self,
