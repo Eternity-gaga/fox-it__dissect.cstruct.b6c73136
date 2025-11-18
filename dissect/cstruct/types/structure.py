@@ -294,62 +294,52 @@ class StructureMetaType(MetaType):
         return result
 
     def _write(cls, stream: BinaryIO, data: Structure) -> int:
+        """Write the contents of a Structure to a binary stream.
+    
+        Args:
+            stream: The binary stream to write to
+            data: The Structure object to write
+        
+        Returns:
+            The number of bytes written
+        """
+        start_pos = stream.tell()
         bit_buffer = BitBuffer(stream, cls.cs.endian)
-        struct_start = stream.tell()
-        num = 0
-
+    
         for field in cls.__fields__:
-            field_type = cls.cs.resolve(field.type)
-
-            bit_field_type = (
-                (field_type.type if isinstance(field_type, EnumMetaType) else field_type) if field.bits else None
-            )
-            # Current field is not a bit field, but previous was
-            # Or, moved to a bit field of another type, e.g. uint16 f1 : 8, uint32 f2 : 8;
-            if (not field.bits and bit_buffer._type is not None) or (
-                bit_buffer._type and bit_buffer._type != bit_field_type
-            ):
-                # Flush the current bit buffer so we can process alignment properly
-                bit_buffer.flush()
-
-            offset = stream.tell()
-
-            if field.offset is not None and offset < struct_start + field.offset:
-                # Field is at a specific offset, either alligned or added that way
-                stream.write(b"\x00" * (struct_start + field.offset - offset))
-                offset = struct_start + field.offset
-
+            if field.offset is not None:
+                # Field is at a specific offset
+                stream.seek(start_pos + field.offset)
+        
             if cls.__align__ and field.offset is None:
-                is_bitbuffer_boundary = bit_buffer._type and (
-                    bit_buffer._remaining == 0 or bit_buffer._type != field_type
-                )
-                if not bit_buffer._type or is_bitbuffer_boundary:
-                    # Previous field was dynamically sized and we need to align
-                    align_pad = -offset & (field.alignment - 1)
-                    stream.write(b"\x00" * align_pad)
-                    offset += align_pad
-
-            value = getattr(data, field._name, None)
-            if value is None:
-                value = field_type.__default__()
-
+                # Align the stream if needed
+                current_pos = stream.tell()
+                aligned_pos = current_pos + (-current_pos & (field.alignment - 1))
+                stream.seek(aligned_pos)
+        
             if field.bits:
-                if isinstance(field_type, EnumMetaType):
-                    bit_buffer.write(field_type.type, value.value, field.bits)
+                # Handle bit fields
+                value = getattr(data, field._name)
+                if isinstance(field.type, EnumMetaType):
+                    bit_buffer.write(field.type.type, value, field.bits)
                 else:
-                    bit_buffer.write(field_type, value, field.bits)
-            else:
-                field_type._write(stream, value)
-                num += stream.tell() - offset
-
-        if bit_buffer._type is not None:
-            bit_buffer.flush()
-
+                    bit_buffer.write(field.type, value, field.bits)
+                continue
+        
+            # Reset bit buffer for regular fields
+            bit_buffer.reset()
+        
+            # Write regular field
+            value = getattr(data, field._name)
+            field.type._write(stream, value)
+    
         if cls.__align__:
-            # Align the stream
-            stream.write(b"\x00" * (-stream.tell() & (cls.alignment - 1)))
-
-        return num
+            # Align the stream at the end if needed
+            current_pos = stream.tell()
+            aligned_pos = current_pos + (-current_pos & (cls.alignment - 1))
+            stream.seek(aligned_pos)
+    
+        return stream.tell() - start_pos
 
     def add_field(cls, name: str, type_: type[BaseType], bits: int | None = None, offset: int | None = None) -> None:
         field = Field(name, type_, bits=bits, offset=offset)
