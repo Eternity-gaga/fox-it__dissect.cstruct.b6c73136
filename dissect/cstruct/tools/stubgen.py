@@ -136,17 +136,20 @@ def generate_generic_stub(
     return f"class {name_prefix}{type_.__name__}({module_prefix}{type_.__base__.__name__}): ...\n"
 
 
-def generate_enum_stub(
-    enum: type[types.Enum | types.Flag],
-    name_prefix: str = "",
-    cs_prefix: str = "",
-    module_prefix: str = "",
-) -> str:
-    result = [f"class {name_prefix}{enum.__name__}({module_prefix}{enum.__base__.__name__}):"]
-    result.extend(f"    {key} = ..." for key in enum.__members__)
-    result.append("")
-
-    return "\n".join(result)
+def generate_enum_stub(enum: type[types.Enum | types.Flag], name_prefix:
+    str='', cs_prefix: str='', module_prefix: str='') ->str:
+    """Generate a stub for an Enum or Flag type."""
+    base_class = "Enum" if issubclass(enum, types.Enum) else "Flag"
+    result = [f"class {name_prefix}{enum.__name__}({module_prefix}{base_class}):"]
+    
+    indent = " " * 4
+    for name, value in enum.__members__.items():
+        result.append(textwrap.indent(f"{name}: Literal[{value!r}] = ...", prefix=indent))
+    
+    if len(result) == 1:  # Only has class definition line
+        result.append(textwrap.indent("...", prefix=indent))
+    
+    return "\n".join(result) + "\n"
 
 
 def generate_structure_stub(
