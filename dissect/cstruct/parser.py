@@ -36,7 +36,7 @@ class Parser:
         raise NotImplementedError
 
 
-class TokenParser(Parser):
+class TokenParser():
     """
     Args:
         cs: An instance of cstruct.
