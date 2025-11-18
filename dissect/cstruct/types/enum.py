@@ -83,8 +83,10 @@ class EnumMetaType(EnumMeta, MetaType):
             return True
         return value in cls._value2member_map_
 
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
-        return cls(cls.type._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None) ->Self:
+        """Read an enum value from the stream by first reading the underlying integer value."""
+        value = cls.type._read(stream, context)
+        return cls(value)
 
     def _read_array(cls, stream: BinaryIO, count: int, context: dict[str, Any] | None = None) -> list[Self]:
         return list(map(cls, cls.type._read_array(stream, count, context)))
@@ -182,15 +184,13 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
             value = self._name_ if self._name_ is not None else str(self._value_)
             return f"{base}{value}"
 
-    def __eq__(self, other: int | Enum) -> bool:
-        if isinstance(other, Enum) and other.__class__ is not self.__class__:
-            return False
-
-        # Python <= 3.10 compatibility
+    def __eq__(self, other: (int | Enum)) ->bool:
+        """TODO: Implement this function"""
+        if isinstance(other, int):
+            return self.value == other
         if isinstance(other, Enum):
-            other = other.value
-
-        return self.value == other
+            return self.__class__ is other.__class__ and self.value == other.value
+        return False
 
     def __ne__(self, value: int | Enum) -> bool:
         return not self.__eq__(value)
@@ -200,8 +200,9 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
 
     @classmethod
     def _missing_(cls, value: int) -> Self:
-        # Emulate FlagBoundary.KEEP for enum (allow values other than the defined members)
+        """TODO: Implement this function"""
         new_member = int.__new__(cls, value)
-        new_member._name_ = None
         new_member._value_ = value
+        new_member._name_ = None
+        cls._value2member_map_[value] = new_member
         return new_member
