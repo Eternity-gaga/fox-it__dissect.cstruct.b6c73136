@@ -389,29 +389,30 @@ def _generate_struct_info(cs: cstruct, fields: list[Field], align: bool = False)
 
 
 def _optimize_struct_fmt(info: Iterator[tuple[Field, int, str]]) -> str:
-    chars = []
-
-    current_count = 0
+    """Optimize the struct format string by combining consecutive fields with the same format character."""
+    fmt_parts = []
     current_char = None
+    current_count = 0
 
-    for _, count, char in info:
-        if current_char is None:
-            current_count = count
-            current_char = char
-            continue
-
-        if char != current_char:
-            if current_count:
-                chars.append((current_count, current_char))
-            current_count = count
-            current_char = char
-        else:
+    for field, count, fmt_char in info:
+        if fmt_char == current_char:
             current_count += count
+        else:
+            if current_char is not None:
+                if current_count > 1:
+                    fmt_parts.append(f"{current_count}{current_char}")
+                else:
+                    fmt_parts.append(current_char)
+            current_char = fmt_char
+            current_count = count
 
-    if current_char is not None and current_count:
-        chars.append((current_count, current_char))
+    if current_char is not None:
+        if current_count > 1:
+            fmt_parts.append(f"{current_count}{current_char}")
+        else:
+            fmt_parts.append(current_char)
 
-    return "".join(f"{count if count > 1 else ''}{char}" for count, char in chars)
+    return "".join(fmt_parts)
 
 
 def _get_read_type(cs: cstruct, type_: type[BaseType]) -> type[BaseType]:
