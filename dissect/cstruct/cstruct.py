@@ -267,7 +267,7 @@ class cstruct:
 
         return self
 
-    def loadfile(self, path: str, deftype: int | None = None, **kwargs) -> None:
+    def loadfile(self, path: str, deftype: (int | None)=None, **kwargs) ->None:
         """Load structure definitions from a file.
 
         The given path will be read and parsed using the :meth:`~cstruct.load` function.
@@ -277,8 +277,9 @@ class cstruct:
             deftype: The definition type to parse the definitions with.
             **kwargs: Keyword arguments for parsers.
         """
-        with Path(path).open() as fh:
-            self.load(fh.read(), deftype, **kwargs)
+        with open(path, 'r') as f:
+            definition = f.read()
+        self.load(definition, deftype, **kwargs)
 
     def read(self, name: str, stream: BinaryIO) -> Any:
         """Parse data using a given type.
