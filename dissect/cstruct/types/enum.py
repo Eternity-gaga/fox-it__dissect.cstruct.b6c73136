@@ -23,7 +23,22 @@ class EnumMetaType(EnumMeta, MetaType):
     type: type[BaseType]
 
     @overload
-    def __call__(cls, value: cstruct, name: str, type_: type[BaseType], *args, **kwargs) -> type[Enum]: ...
+    def __call__(cls, value: cstruct, name: str, type_: type[BaseType], *args,
+        **kwargs) ->type[Enum]:
+        """Create a new Enum class from a cstruct definition."""
+        if not issubclass(type_, int):
+            raise TypeError("Enum can only be created from int type")
+
+        enum_cls = super().__call__(name, *args, **kwargs)
+        enum_cls.cs = value
+        enum_cls.type = type_
+        enum_cls.size = type_.size
+        enum_cls.dynamic = type_.dynamic
+        enum_cls.alignment = type_.alignment
+
+        _fix_alias_members(enum_cls)
+
+        return enum_cls
 
     @overload
     def __call__(cls: type[_S], value: int | BinaryIO | bytes) -> _S: ...
@@ -92,7 +107,8 @@ class EnumMetaType(EnumMeta, MetaType):
     def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
         return list(map(cls, cls.type._read_0(stream, context)))
 
-    def _write(cls, stream: BinaryIO, data: Enum) -> int:
+    def _write(cls, stream: BinaryIO, data: Enum) ->int:
+        """TODO: Implement this function"""
         return cls.type._write(stream, data.value)
 
     def _write_array(cls, stream: BinaryIO, array: list[BaseType | int]) -> int:
@@ -105,21 +121,14 @@ class EnumMetaType(EnumMeta, MetaType):
 
 
 def _fix_alias_members(cls: type[Enum]) -> None:
-    # Emulate aenum NoAlias behaviour
-    # https://github.com/ethanfurman/aenum/blob/master/aenum/doc/aenum.rst
-    if len(cls._member_names_) == len(cls._member_map_):
-        return
-
-    for name, member in cls._member_map_.items():
-        if name != member.name:
-            new_member = int.__new__(cls, member.value)
-            new_member._name_ = name
-            new_member._value_ = member.value
-
-            type.__setattr__(cls, name, new_member)
-            cls._member_names_.append(name)
-            cls._member_map_[name] = new_member
-            cls._value2member_map_[member.value] = new_member
+    """Ensure all enum members are unique, even if they share the same value."""
+    seen = {}
+    for name, member in cls.__members__.items():
+        if member._value_ in seen:
+            # This is an alias, make it unique by clearing its name
+            member._name_ = None
+        else:
+            seen[member._value_] = member
 
 
 class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
