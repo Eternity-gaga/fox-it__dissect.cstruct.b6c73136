@@ -625,15 +625,22 @@ class UnionProxy:
 
 
 def attrsetter(path: str) -> Callable[[Any], Any]:
-    path, _, attr = path.rpartition(".")
-    path = path.split(".")
-
-    def _func(obj: Any, value: Any) -> Any:
-        for name in path:
+    """Return a callable object that sets the attribute named 'path' on its operand.
+    
+    Args:
+        path: A dot-separated attribute path (e.g. 'a.b.c')
+        
+    Returns:
+        A callable that takes an object and value, and sets the attribute
+    """
+    names = path.split('.')
+    
+    def set_attr(obj, value):
+        for name in names[:-1]:
             obj = getattr(obj, name)
-        setattr(obj, attr, value)
-
-    return _func
+        setattr(obj, names[-1], value)
+    
+    return set_attr
 
 
 def _codegen(func: FunctionType) -> FunctionType:
