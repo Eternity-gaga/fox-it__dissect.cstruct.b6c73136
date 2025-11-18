@@ -83,8 +83,10 @@ class EnumMetaType(EnumMeta, MetaType):
             return True
         return value in cls._value2member_map_
 
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
-        return cls(cls.type._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None) ->Self:
+        """Read an enum value from the stream by first reading the underlying integer value."""
+        value = cls.type._read(stream, context)
+        return cls(value)
 
     def _read_array(cls, stream: BinaryIO, count: int, context: dict[str, Any] | None = None) -> list[Self]:
         return list(map(cls, cls.type._read_array(stream, count, context)))
