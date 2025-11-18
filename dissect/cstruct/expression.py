@@ -23,8 +23,9 @@ class ExpressionTokenizer:
             return token in expected
         return token == expected
 
-    def alnum(self, token: str) -> bool:
-        return token.isalnum()
+    def alnum(self, token: str) ->bool:
+        """TODO: Implement this function"""
+        return token.isalnum() or token == "_"
 
     def alpha(self, token: str) -> bool:
         return token.isalpha()
