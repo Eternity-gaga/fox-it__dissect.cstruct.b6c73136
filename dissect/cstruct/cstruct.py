@@ -430,7 +430,8 @@ class cstruct:
         _int = int
         _float = float
 
-        class int8(_int, Packed[_int]): ...
+        class int8(_int, Packed[_int]):
+            ...
 
         class uint8(_int, Packed[_int]): ...
 
