@@ -38,33 +38,27 @@ class ExpressionTokenizer:
     def operator(self, token: str) -> bool:
         return token in {"*", "/", "+", "-", "%", "&", "^", "|", "(", ")", "~"}
 
-    def match(
-        self,
-        func: Callable[[str], bool] | None = None,
-        expected: str | None = None,
-        consume: bool = True,
-        append: bool = True,
-    ) -> bool:
+    def match(self, func: (Callable[[str], bool] | None)=None, expected: (str |
+        None)=None, consume: bool=True, append: bool=True) ->bool:
+        """TODO: Implement this function"""
         if self.eol():
             return False
 
         token = self.get_token()
+        matched = False
 
-        if expected and self.equal(token, expected):
-            if append:
-                self.tokens.append(token)
+        if func is not None and func(token):
+            matched = True
+        elif expected is not None and self.equal(token, expected):
+            matched = True
+
+        if matched:
             if consume:
                 self.consume()
-            return True
-
-        if func and func(token):
             if append:
                 self.tokens.append(token)
-            if consume:
-                self.consume()
-            return True
 
-        return False
+        return matched
 
     def consume(self) -> None:
         self.pos += 1
