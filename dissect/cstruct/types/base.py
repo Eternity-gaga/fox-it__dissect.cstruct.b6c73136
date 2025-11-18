@@ -202,11 +202,17 @@ class _overload:
 
     def __init__(self, func: Callable[..., Any]) -> None:
         self.func = func
+        functools.update_wrapper(self, func)
 
-    def __get__(self, instance: BaseType | None, owner: type[BaseType]) -> Callable[[], bytes]:
+    def __get__(self, instance: (BaseType | None), owner: type[BaseType]) -> Callable[[], bytes]:
         if instance is None:
-            return functools.partial(self.func, owner)
-        return functools.partial(self.func, instance.__class__, value=instance)
+            # Called on the class
+            return self.func.__get__(owner, owner)
+        
+        # Called on an instance - return a function that uses the instance's value
+        def wrapper(*args, **kwargs):
+            return self.func(owner, instance, *args, **kwargs)
+        return wrapper
 
 
 class BaseType(metaclass=MetaType):
