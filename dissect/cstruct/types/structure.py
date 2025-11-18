@@ -39,8 +39,13 @@ class Field:
         self.alignment = type_.alignment or 1
 
     def __repr__(self) -> str:
-        bits_str = f" : {self.bits}" if self.bits else ""
-        return f"<Field {self.name} {self.type.__name__}{bits_str}>"
+        """Return a string representation of the field including name, type, bits and offset if specified."""
+        parts = [f"name={self.name!r}", f"type={self.type.__name__}"]
+        if self.bits is not None:
+            parts.append(f"bits={self.bits}")
+        if self.offset is not None:
+            parts.append(f"offset={self.offset}")
+        return f"Field({', '.join(parts)})"
 
 
 class StructureMetaType(MetaType):
