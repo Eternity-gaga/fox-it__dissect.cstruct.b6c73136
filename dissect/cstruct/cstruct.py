@@ -468,7 +468,11 @@ class cstruct:
 
         class uint128(Int): ...
 
-        class uleb128(LEB128): ...
+        class uleb128(LEB128):
+            """Unsigned LEB128 encoded integer type."""
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.signed = False
 
         class ileb128(LEB128): ...
 
