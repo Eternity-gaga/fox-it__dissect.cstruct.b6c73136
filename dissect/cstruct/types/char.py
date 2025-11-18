@@ -20,15 +20,8 @@ class CharArray(bytes, BaseArray):
         return type.__call__(cls, super()._read(stream, context))
 
     @classmethod
-    def _write(cls, stream: BinaryIO, data: bytes) -> int:
-        if isinstance(data, list) and data and isinstance(data[0], int):
-            data = bytes(data)
-
-        elif isinstance(data, str):
-            data = data.encode("latin-1")
-
-        if cls.null_terminated:
-            return stream.write(data + b"\x00")
+    def _write(cls, stream: BinaryIO, data: bytes) ->int:
+        """TODO: Implement this function"""
         return stream.write(data)
 
 
@@ -46,14 +39,12 @@ class Char(bytes, BaseType):
         return cls._read_array(stream, 1, context)
 
     @classmethod
-    def _read_array(cls, stream: BinaryIO, count: int, context: dict[str, Any] | None = None) -> Self:
-        if count == 0:
-            return type.__call__(cls, b"")
-
-        data = stream.read(-1 if count == EOF else count)
-        if count != EOF and len(data) != count:
-            raise EOFError(f"Read {len(data)} bytes, but expected {count}")
-
+    def _read_array(cls, stream: BinaryIO, count: int, context: (dict[str, Any] |
+        None)=None) ->Self:
+        """TODO: Implement this function"""
+        data = stream.read(count)
+        if not data:
+            raise EOFError(f"Read 0 bytes, but expected {count}")
         return type.__call__(cls, data)
 
     @classmethod

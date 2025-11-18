@@ -201,6 +201,7 @@ class _overload:
     """
 
     def __init__(self, func: Callable[..., Any]) -> None:
+        """Initialize the descriptor with the function to be called."""
         self.func = func
 
     def __get__(self, instance: BaseType | None, owner: type[BaseType]) -> Callable[[], bytes]:
@@ -279,8 +280,18 @@ class BaseArray(BaseType):
 
 class Array(list[T], BaseArray):
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[T]:
-        return cls(super()._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None) ->list[
+        T]:
+        """Read an array of values from the stream.
+    
+        Args:
+            stream: The binary stream to read from
+            context: Optional context dictionary for variable resolution
+        
+        Returns:
+            A list of values of type T read from the stream
+        """
+        return super()._read(stream, context)
 
 
 def _is_readable_type(value: object) -> bool:
