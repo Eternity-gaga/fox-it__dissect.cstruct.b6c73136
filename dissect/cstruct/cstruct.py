@@ -420,10 +420,29 @@ class cstruct:
             },
         )
 
-    def _make_union(
-        self, name: str, fields: list[Field], *, align: bool = False, anonymous: bool = False
-    ) -> type[Structure]:
-        return self._make_struct(name, fields, align=align, anonymous=anonymous, base=Union)
+    def _make_union(self, name: str, fields: list[Field], *, align: bool=False,
+        anonymous: bool=False) ->type[Structure]:
+        """Create a new union type bound to this cstruct instance.
+    
+        Args:
+            name: Name of the union type.
+            fields: List of fields in the union.
+            align: Whether to align the union.
+            anonymous: Whether the union is anonymous.
+        
+        Returns:
+            The created union type.
+        """
+        return self._make_type(
+            name,
+            (Union,),
+            None,
+            attrs={
+                "fields": fields,
+                "__align__": align,
+                "__anonymous__": anonymous,
+            },
+        )
 
     if TYPE_CHECKING:
         # ruff: noqa: PYI042
