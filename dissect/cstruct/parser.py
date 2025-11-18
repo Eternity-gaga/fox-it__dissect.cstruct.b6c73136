@@ -306,23 +306,13 @@ class TokenParser(Parser):
 
         return type_, name.strip(), int(d["bits"]) if d["bits"] else None
 
-    def _names(self, tokens: TokenConsumer) -> list[str]:
-        names = []
-        while True:
-            if tokens.next == self.TOK.EOL:
-                tokens.eol()
-                break
-
-            if tokens.next not in (self.TOK.NAME, self.TOK.DEFS):
-                break
-
-            ntoken = tokens.consume()
-            if ntoken == self.TOK.NAME:
-                names.append(ntoken.value.strip())
-            elif ntoken == self.TOK.DEFS:
-                names.extend([name.strip() for name in ntoken.value.strip().split(",")])
-
-        return names
+    def _names(self, tokens: TokenConsumer) ->list[str]:
+        """Parse and return a list of names from the token stream."""
+        if tokens.next == self.TOK.DEFS:
+            defs_token = tokens.consume()
+            # Split by commas and strip whitespace from each name
+            return [name.strip() for name in defs_token.value.split(',')]
+        return []
 
     @staticmethod
     def _remove_comments(string: str) -> str:
