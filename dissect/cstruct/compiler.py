@@ -344,48 +344,52 @@ class _ReadSourceGenerator:
         yield dedent(template) + "\n".join(reads)
 
 
-def _generate_struct_info(cs: cstruct, fields: list[Field], align: bool = False) -> Iterator[tuple[Field, int, str]]:
-    if not fields:
-        return
-
-    current_offset = fields[0].offset
-    imaginary_offset = 0
+def _generate_struct_info(cs: cstruct, fields: list[Field], align: bool=False
+    ) ->Iterator[tuple[Field, int, str]]:
+    """Generate structure field information for packing/unpacking."""
     for field in fields:
-        # We moved -- probably due to alignment
-        if field.offset is not None and (drift := field.offset - current_offset) > 0:
-            yield None, drift, "x"
-            current_offset += drift
-
-        if align and field.offset is None and (drift := -imaginary_offset & (field.alignment - 1)) > 0:
-            # Assume we started at a correctly aligned boundary
-            yield None, drift, "x"
-            imaginary_offset += drift
-
-        count = 1
-        read_type = _get_read_type(cs, field.type)
-
-        # Drop voids
-        if issubclass(read_type, Void):
-            continue
-
-        # Array of more complex types are handled elsewhere
-        if issubclass(read_type, (Array, CharArray, WcharArray)):
-            count = read_type.num_entries
-            read_type = _get_read_type(cs, read_type.type)
-
-        # Take the pack char for Packed
-        if issubclass(read_type, Packed):
-            yield field, count, read_type.packchar
-
-        # Other types are byte based
-        # We don't actually unpack anything here but slice directly out of the buffer
-        elif issubclass(read_type, (Char, Wchar, Int)):
-            yield field, count * read_type.size, "x"
-
-        size = count * read_type.size
-        imaginary_offset += size
-        if current_offset is not None:
-            current_offset += size
+        field_type = field.type
+        
+        if isinstance(field_type, EnumMetaType):
+            field_type = field_type.type
+            
+        if align and field.offset is None:
+            # Handle alignment padding
+            padding = (-field.alignment) & (field.alignment - 1)
+            if padding:
+                yield (None, padding, "x")
+                
+        if issubclass(field_type, (Int, Char, Wchar)):
+            size = field_type.size
+            if issubclass(field_type, Char):
+                fmt = "c"
+            elif issubclass(field_type, Wchar):
+                fmt = "H" if size == 2 else "I" if size == 4 else "Q"
+            else:
+                if field_type.signed:
+                    fmt = "b" if size == 1 else "h" if size == 2 else "i" if size == 4 else "q"
+                else:
+                    fmt = "B" if size == 1 else "H" if size == 2 else "I" if size == 4 else "Q"
+            yield (field, 1, fmt)
+        elif issubclass(field_type, (Array, CharArray, WcharArray)):
+            if issubclass(field_type.type, (Int, Char, Wchar)):
+                size = field_type.size
+                if issubclass(field_type.type, Char):
+                    fmt = "c"
+                elif issubclass(field_type.type, Wchar):
+                    fmt = "H" if field_type.type.size == 2 else "I" if field_type.type.size == 4 else "Q"
+                else:
+                    if field_type.type.signed:
+                        fmt = "b" if field_type.type.size == 1 else "h" if field_type.type.size == 2 else "i" if field_type.type.size == 4 else "q"
+                    else:
+                        fmt = "B" if field_type.type.size == 1 else "H" if field_type.type.size == 2 else "I" if field_type.type.size == 4 else "Q"
+                yield (field, field_type.num_entries, fmt)
+            else:
+                yield (field, field_type.num_entries, "P")
+        elif issubclass(field_type, Pointer):
+            yield (field, 1, "P")
+        else:
+            yield (field, 1, "P")
 
 
 def _optimize_struct_fmt(info: Iterator[tuple[Field, int, str]]) -> str:
