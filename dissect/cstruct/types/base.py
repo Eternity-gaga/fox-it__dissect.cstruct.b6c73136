@@ -163,6 +163,17 @@ class MetaType(type):
         raise NotImplementedError
 
     def _write(cls, stream: BinaryIO, data: Any) -> int:
+        """Internal function for writing value.
+    
+        Must be implemented per type.
+    
+        Args:
+            stream: The stream to write to.
+            data: The data to write.
+        
+        Returns:
+            The amount of bytes written.
+        """
         raise NotImplementedError
 
     def _write_array(cls, stream: BinaryIO, array: list[Self]) -> int:  # type: ignore
@@ -211,7 +222,6 @@ class _overload:
 
 class BaseType(metaclass=MetaType):
     """Base class for cstruct type classes."""
-
     dumps = _overload(MetaType.dumps)
     write = _overload(MetaType.write)
 
@@ -219,7 +229,6 @@ class BaseType(metaclass=MetaType):
         """Return the byte size of the type."""
         if self.__class__.size is None:
             raise TypeError("Dynamic size")
-
         return self.__class__.size
 
 

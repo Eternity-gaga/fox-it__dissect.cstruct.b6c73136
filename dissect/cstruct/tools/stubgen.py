@@ -127,13 +127,10 @@ def generate_typehint(
     return f"{prefix}{type_.__name__}"
 
 
-def generate_generic_stub(
-    type_: type[types.BaseType],
-    name_prefix: str = "",
-    cs_prefix: str = "",
-    module_prefix: str = "",
-) -> str:
-    return f"class {name_prefix}{type_.__name__}({module_prefix}{type_.__base__.__name__}): ...\n"
+def generate_generic_stub(type_: type[types.BaseType], name_prefix: str='',
+    cs_prefix: str='', module_prefix: str='') ->str:
+    """TODO: Implement this function"""
+    return f"class {name_prefix}{type_.__name__}({module_prefix}{type_.__name__}):\n    ..."
 
 
 def generate_enum_stub(
