@@ -105,21 +105,14 @@ class EnumMetaType(EnumMeta, MetaType):
 
 
 def _fix_alias_members(cls: type[Enum]) -> None:
-    # Emulate aenum NoAlias behaviour
-    # https://github.com/ethanfurman/aenum/blob/master/aenum/doc/aenum.rst
-    if len(cls._member_names_) == len(cls._member_map_):
-        return
-
-    for name, member in cls._member_map_.items():
-        if name != member.name:
-            new_member = int.__new__(cls, member.value)
-            new_member._name_ = name
-            new_member._value_ = member.value
-
-            type.__setattr__(cls, name, new_member)
-            cls._member_names_.append(name)
-            cls._member_map_[name] = new_member
-            cls._value2member_map_[member.value] = new_member
+    """Ensure all enum members are unique, even if they share the same value."""
+    seen = {}
+    for name, member in cls.__members__.items():
+        if member._value_ in seen:
+            # This is an alias, make it unique by clearing its name
+            member._name_ = None
+        else:
+            seen[member._value_] = member
 
 
 class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
