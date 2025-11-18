@@ -46,26 +46,30 @@ class BitBuffer:
 
         return v
 
-    def write(self, field_type: type[BaseType], data: int, bits: int) -> None:
+    def write(self, field_type: type[BaseType], data: int, bits: int) ->None:
+        """TODO: Implement this function"""
         if self._remaining == 0 or self._type != field_type:
-            if self._type:
-                self.flush()
-
             if field_type.size is None:
                 raise ValueError("Writing variable-length fields is unsupported")
-
-            self._remaining = field_type.size * 8
+        
             self._type = field_type
-
-        if self._type is None or self._type.size is None:
-            raise ValueError("Invalid state")
-
+            self._remaining = field_type.size * 8
+            self._buffer = 0
+    
+        if bits > self._remaining:
+            raise ValueError("Writing straddled bits is unsupported")
+    
         if self.endian == "<":
-            self._buffer |= data << (self._type.size * 8 - self._remaining)
+            # Little-endian: write to least significant bits first
+            masked_data = data & ((1 << bits) - 1)
+            self._buffer = (self._buffer << bits) | masked_data
         else:
-            self._buffer |= data << (self._remaining - bits)
-
+            # Big-endian: write to most significant bits first
+            masked_data = data & ((1 << bits) - 1)
+            self._buffer = (self._buffer << bits) | masked_data
+    
         self._remaining -= bits
+    
         if self._remaining == 0:
             self.flush()
 
