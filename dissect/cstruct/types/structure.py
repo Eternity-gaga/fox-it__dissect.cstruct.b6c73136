@@ -607,7 +607,8 @@ class UnionProxy:
     def __len__(self) -> int:
         return len(self.__target__.dumps())
 
-    def __bytes__(self) -> bytes:
+    def __bytes__(self) ->bytes:
+        """Return the bytes representation of the proxied structure."""
         return self.__target__.dumps()
 
     def __getitem__(self, item: str) -> Any:
