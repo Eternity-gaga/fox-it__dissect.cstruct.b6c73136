@@ -315,7 +315,7 @@ def u32(value: bytes, endian: str = "little", sign: bool = False) -> int:
     return unpack(value, 32, endian, sign)
 
 
-def u64(value: bytes, endian: str = "little", sign: bool = False) -> int:
+def u64(value: bytes, endian: str='little', sign: bool=False) ->int:
     """Unpack a 64 bit integer.
 
     Arguments:

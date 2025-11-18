@@ -11,30 +11,28 @@ if TYPE_CHECKING:
 
 class Int(int, BaseType):
     """Integer type that can span an arbitrary amount of bytes."""
-
     signed: bool
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->Self:
+        """Read an integer from the stream."""
         data = stream.read(cls.size)
-
         if len(data) != cls.size:
-            raise EOFError(f"Read {len(data)} bytes, but expected {cls.size}")
+            raise EOFError(f"Expected {cls.size} bytes, got {len(data)}")
 
-        return cls.from_bytes(data, ENDIANNESS_MAP[cls.cs.endian], signed=cls.signed)
-
-    @classmethod
-    def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
-        result = []
-
-        while True:
-            if (value := cls._read(stream, context)) == 0:
-                break
-
-            result.append(value)
-
-        return result
+        endian = ENDIANNESS_MAP[cls.endian]
+        fmt = f"{endian}{'i' if cls.signed else 'I'}{cls.size}"
+        return cls.from_bytes(data, byteorder=cls.endian, signed=cls.signed)
 
     @classmethod
-    def _write(cls, stream: BinaryIO, data: int) -> int:
-        return stream.write(data.to_bytes(cls.size, ENDIANNESS_MAP[cls.cs.endian], signed=cls.signed))
+    def _read_0(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->Self:
+        """Read an integer from the stream (zero-terminated version)."""
+        return cls._read(stream, context)
+
+    @classmethod
+    def _write(cls, stream: BinaryIO, data: int) ->int:
+        """Write an integer to the stream."""
+        stream.write(data.to_bytes(cls.size, byteorder=cls.endian, signed=cls.signed))
+        return cls.size
