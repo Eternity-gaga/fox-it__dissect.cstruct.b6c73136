@@ -239,50 +239,48 @@ class StructureMetaType(MetaType):
         # The structure size is whatever the currently calculated offset is
         return offset, alignment
 
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:  # type: ignore
+    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
+        """Read a structure from a binary stream."""
+        result = {}
+        sizes = {}
         bit_buffer = BitBuffer(stream, cls.cs.endian)
         struct_start = stream.tell()
 
-        result = {}
-        sizes = {}
         for field in cls.__fields__:
+            field_type = cls.cs.resolve(field.type)
             offset = stream.tell()
 
-            if field.offset is not None and offset != struct_start + field.offset:
-                # Field is at a specific offset, either alligned or added that way
+            if field.offset is not None and offset < struct_start + field.offset:
+                # Field is at a specific offset, skip to it
+                stream.seek(struct_start + field.offset)
                 offset = struct_start + field.offset
-                stream.seek(offset)
 
             if cls.__align__ and field.offset is None:
-                # Previous field was dynamically sized and we need to align
-                offset += -offset & (field.alignment - 1)
-                stream.seek(offset)
+                # Align the field if needed
+                align_pad = -offset & (field.alignment - 1)
+                if align_pad:
+                    stream.read(align_pad)
+                    offset += align_pad
 
             if field.bits:
-                if isinstance(field.type, EnumMetaType):
-                    value = field.type(bit_buffer.read(field.type.type, field.bits))
+                if isinstance(field_type, EnumMetaType):
+                    value = field_type(bit_buffer.read(field_type.type, field.bits))
                 else:
-                    value = bit_buffer.read(field.type, field.bits)
-
-                result[field._name] = value
-                continue
-
-            bit_buffer.reset()
-
-            value = field.type._read(stream, result)
+                    value = bit_buffer.read(field_type, field.bits)
+            else:
+                value = field_type._read(stream, result)
 
             sizes[field._name] = stream.tell() - offset
             result[field._name] = value
 
         if cls.__align__:
-            # Align the stream
-            stream.seek(-stream.tell() & (cls.alignment - 1), io.SEEK_CUR)
+            # Align the stream to the structure alignment
+            stream.seek(struct_start + cls.size)
 
-        # Using type.__call__ directly calls the __init__ method of the class
-        # This is faster than calling cls() and bypasses the metaclass __call__ method
-        obj = type.__call__(cls, **result)
-        obj._sizes = sizes
-        obj._values = result
+        # Create and return the structure instance
+        obj = type.__call__(cls)
+        object.__setattr__(obj, "_values", result)
+        object.__setattr__(obj, "_sizes", sizes)
         return obj
 
     def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:  # type: ignore
