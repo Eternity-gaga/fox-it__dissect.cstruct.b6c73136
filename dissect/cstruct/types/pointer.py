@@ -46,7 +46,8 @@ class Pointer(int, BaseType, Generic[T]):
     def __mul__(self, other: int) -> Self:
         return type.__call__(self.__class__, int.__mul__(self, other), self._stream, self._context)
 
-    def __floordiv__(self, other: int) -> Self:
+    def __floordiv__(self, other: int) ->Self:
+        """TODO: Implement this function"""
         return type.__call__(self.__class__, int.__floordiv__(self, other), self._stream, self._context)
 
     def __mod__(self, other: int) -> Self:
