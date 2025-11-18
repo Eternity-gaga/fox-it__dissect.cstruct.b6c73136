@@ -37,15 +37,16 @@ class LEB128(int, BaseType):
         return cls.__new__(cls, result)
 
     @classmethod
-    def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
+    def _read_0(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[Self]:
+        """TODO: Implement this function"""
         result = []
-
         while True:
-            if (value := cls._read(stream, context)) == 0:
+            try:
+                num = cls._read(stream, context)
+                result.append(num)
+            except EOFError:
                 break
-
-            result.append(value)
-
         return result
 
     @classmethod
