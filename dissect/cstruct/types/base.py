@@ -211,7 +211,6 @@ class _overload:
 
 class BaseType(metaclass=MetaType):
     """Base class for cstruct type classes."""
-
     dumps = _overload(MetaType.dumps)
     write = _overload(MetaType.write)
 
@@ -219,7 +218,6 @@ class BaseType(metaclass=MetaType):
         """Return the byte size of the type."""
         if self.__class__.size is None:
             raise TypeError("Dynamic size")
-
         return self.__class__.size
 
 

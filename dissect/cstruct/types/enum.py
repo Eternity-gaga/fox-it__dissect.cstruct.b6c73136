@@ -200,8 +200,9 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
 
     @classmethod
     def _missing_(cls, value: int) -> Self:
-        # Emulate FlagBoundary.KEEP for enum (allow values other than the defined members)
+        """TODO: Implement this function"""
         new_member = int.__new__(cls, value)
-        new_member._name_ = None
         new_member._value_ = value
+        new_member._name_ = None
+        cls._value2member_map_[value] = new_member
         return new_member
