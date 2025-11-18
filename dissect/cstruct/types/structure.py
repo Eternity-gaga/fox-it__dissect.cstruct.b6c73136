@@ -556,25 +556,22 @@ class Union(Structure, metaclass=UnionMetaType):
         super().__setattr__(attr, value)
         self._rebuild(attr)
 
-    def _rebuild(self, attr: str) -> None:
-        if (cur_buf := getattr(self, "_buf", None)) is None:
-            cur_buf = b"\x00" * self.__class__.size
+    def _rebuild(self, attr: str) ->None:
+        """Rebuild the union's buffer representation after modifying a field.
+    
+        Args:
+            attr: The name of the field that was modified.
+        """
+        if not hasattr(self, '_buf'):
+            return
 
-        buf = io.BytesIO(cur_buf)
-        field = self.__class__.lookup[attr]
-        if field.offset:
-            buf.seek(field.offset)
+        # Create a new buffer with the updated field
+        buf = io.BytesIO()
+        self.__class__._write(buf, self)
+        self._buf = buf.getvalue()
 
-        if (value := getattr(self, attr)) is None:
-            value = field.type.__default__()
-
-        field.type._write(buf, value)
-
-        object.__setattr__(self, "_buf", buf.getvalue())
+        # Update all fields from the new buffer
         self._update()
-
-        # (Re-)proxify all values
-        self._proxify()
 
     def _update(self) -> None:
         result, sizes = self.__class__._read_fields(io.BytesIO(self._buf))
