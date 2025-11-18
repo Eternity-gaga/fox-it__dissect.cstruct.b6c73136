@@ -81,267 +81,129 @@ class Compiler:
 
 
 class _ReadSourceGenerator:
-    def __init__(self, cs: cstruct, fields: list[Field], name: str | None = None, align: bool = False):
+    def __init__(self, cs: cstruct, fields: list[Field], name: (str | None) = None, align: bool = False):
         self.cs = cs
         self.fields = fields
-        self.name = name
+        self.name = name or "anonymous"
         self.align = align
-
-        self.field_map: dict[str, Field] = {}
-        self._token_id = 0
+        self.bitbuffer = None
+        self.bitbuffer_name = None
 
     def _map_field(self, field: Field) -> str:
-        token = f"_{self._token_id}"
-        self.field_map[token] = field
-        self._token_id += 1
-        return token
+        if field.name is None:
+            return "_"
+        return field.name.replace(".", "_")
 
     def generate(self) -> MethodType:
         source = self.generate_source()
-        symbols = {token: field.type for token, field in self.field_map.items()}
+        log.debug("Compiled read source for %s:\n%s", self.name, source)
 
-        code = python_compile(source, f"<compiled {self.name or 'anonymous'}._read>", "exec")
-        exec(code, {"BitBuffer": BitBuffer, "_struct": _struct, **symbols}, d := {})
-        obj = d.popitem()[1]
-        obj.__source__ = source
-
-        return classmethod(obj)
+        # Compile the generated source code
+        namespace = {
+            "BitBuffer": BitBuffer,
+            "struct": _struct,
+            "io": io,
+            "len": len,
+            "int": int,
+            "issubclass": issubclass,
+            "getattr": getattr,
+            "setattr": setattr,
+            "isinstance": isinstance,
+            "SUPPORTED_TYPES": SUPPORTED_TYPES,
+        }
+        exec(python_compile(source, f"<compiled {self.name}>", "exec"), namespace)
+        return namespace["read"]
 
     def generate_source(self) -> str:
-        preamble = """
-        r = {}
-        s = {}
-        o = stream.tell()
-        """
+        lines = [
+            "def read(self, data: bytes, offset: int = 0) -> None:",
+            "    if not data:",
+            "        return",
+            "",
+            "    buf = io.BytesIO(data)",
+            "    buf.seek(offset)",
+        ]
 
-        if any(field.bits for field in self.fields):
-            preamble += "bit_reader = BitBuffer(stream, cls.cs.endian)\n"
+        if any(issubclass(field.type, (Flag, Int)) and getattr(field.type, "bits", None) for field in self.fields):
+            self.bitbuffer = "bb"
+            self.bitbuffer_name = "bitbuffer"
+            lines.append(f"    {self.bitbuffer} = BitBuffer(buf)")
+        else:
+            self.bitbuffer = "buf"
+            self.bitbuffer_name = "buffer"
 
-        read_code = "\n".join(self._generate_fields())
+        lines.append("")
+        lines.extend(self._generate_fields())
+        lines.append("")
+        lines.append("    return")
 
-        outro = """
-        obj = type.__call__(cls, **r)
-        obj._sizes = s
-        obj._values = r
-
-        return obj
-        """
-
-        code = indent(dedent(preamble).lstrip() + read_code + dedent(outro), "    ")
-
-        return f"def _read(cls, stream, context=None):\n{code}"
+        return "\n".join(lines)
 
     def _generate_fields(self) -> Iterator[str]:
-        current_offset = 0
-        current_block: list[Field] = []
-        prev_was_bits = False
-        prev_bits_type = None
-        bits_remaining = 0
-        bits_rollover = False
-
-        def flush() -> Iterator[str]:
-            if current_block:
-                if self.align and current_block[0].offset is None:
-                    yield f"stream.seek(-stream.tell() & ({current_block[0].alignment} - 1), {io.SEEK_CUR})"
-
-                yield from self._generate_packed(current_block)
-                current_block[:] = []
-
-        def align_to_field(field: Field) -> Iterator[str]:
-            nonlocal current_offset
-
-            if field.offset is not None and field.offset != current_offset:
-                # If a field has a set offset and it's not the same as the current tracked offset, seek to it
-                yield f"stream.seek(o + {field.offset})"
-                current_offset = field.offset
-
-            if self.align and field.offset is None:
-                yield f"stream.seek(-stream.tell() & ({field.alignment} - 1), {io.SEEK_CUR})"
-
+        packed_fields = []
         for field in self.fields:
-            field_type = field.type
-
-            if isinstance(field_type, EnumMetaType):
-                field_type = field_type.type
-
-            if not issubclass(field_type, SUPPORTED_TYPES):
-                raise TypeError(f"Unsupported type for compiler: {field_type}")
-
-            if prev_was_bits and not field.bits:
-                yield "bit_reader.reset()"
-                prev_was_bits = False
-                bits_remaining = 0
-
-            try:
-                size = len(field_type)
-                is_dynamic = False
-            except TypeError:
-                size = None
-                is_dynamic = True
-
-            # Sub structure
-            if issubclass(field_type, Structure):
-                yield from flush()
-                yield from align_to_field(field)
-                yield from self._generate_structure(field)
-
-            # Array of structures and multi-dimensional arrays
-            elif issubclass(field_type, (Array, CharArray, WcharArray)) and (
-                issubclass(field_type.type, Structure) or issubclass(field_type.type, BaseArray) or is_dynamic
-            ):
-                yield from flush()
-                yield from align_to_field(field)
-                yield from self._generate_array(field)
-
-            # Bit fields
-            elif field.bits:
-                if size is None:
-                    raise TypeError(f"Unsupported type for bit field: {field_type}")
-
-                if not prev_was_bits:
-                    prev_bits_type = field_type
-                    prev_was_bits = True
-
-                if bits_remaining == 0 or prev_bits_type != field_type:
-                    bits_remaining = (size * 8) - field.bits
-                    bits_rollover = True
-
-                yield from flush()
-                yield from align_to_field(field)
-                yield from self._generate_bits(field)
-
-            # Everything else - basic and composite types (and arrays of them)
-            else:
-                current_block.append(field)
-
-            if current_offset is not None and size is not None and (not field.bits or bits_rollover):
-                current_offset += size
-                bits_rollover = False
-
-        yield from flush()
-
-        if self.align:
-            yield f"stream.seek(-stream.tell() & (cls.alignment - 1), {io.SEEK_CUR})"
-
-    def _generate_structure(self, field: Field) -> Iterator[str]:
-        template = f"""
-        _s = stream.tell()
-        r["{field._name}"] = {self._map_field(field)}._read(stream, context=r)
-        s["{field._name}"] = stream.tell() - _s
-        """
-
-        yield dedent(template)
-
-    def _generate_array(self, field: Field) -> Iterator[str]:
-        template = f"""
-        _s = stream.tell()
-        r["{field._name}"] = {self._map_field(field)}._read(stream, context=r)
-        s["{field._name}"] = stream.tell() - _s
-        """
-
-        yield dedent(template)
-
-    def _generate_bits(self, field: Field) -> Iterator[str]:
-        lookup = self._map_field(field)
-        read_type = "_t"
-        field_type = field.type
-        if issubclass(field_type, (Enum, Flag)):
-            read_type += ".type"
-            field_type = field_type.type
-
-        if issubclass(field_type, Char):
-            field_type = field_type.cs.uint8
-            lookup = "cls.cs.uint8"
-
-        template = f"""
-        _t = {lookup}
-        r["{field._name}"] = type.__call__(_t, bit_reader.read({read_type}, {field.bits}))
-        """
-
-        yield dedent(template)
-
-    def _generate_packed(self, fields: list[Field]) -> Iterator[str]:
-        info = list(_generate_struct_info(self.cs, fields, self.align))
-        reads = []
-
-        size = 0
-        slice_index = 0
-        for field, count, _ in info:
-            if field is None:
-                # Padding
-                size += count
+            if issubclass(field.type, Packed):
+                packed_fields.append(field)
                 continue
 
-            field_type = field.type
-            read_type = _get_read_type(self.cs, field_type)
+            if packed_fields:
+                yield from self._generate_packed(packed_fields)
+                packed_fields = []
 
-            if issubclass(field_type, (Array, CharArray, WcharArray)):
-                count = field_type.num_entries
-                read_type = _get_read_type(self.cs, field_type.type)
+            if issubclass(field.type, Structure):
+                yield from self._generate_structure(field)
+            elif isinstance(field.type, BaseArray):
+                yield from self._generate_array(field)
+            elif getattr(field.type, "bits", None):
+                yield from self._generate_bits(field)
+            elif not issubclass(field.type, Void):
+                name = self._map_field(field)
+                yield f"    self.{name} = {field.type.__name__}({self.bitbuffer})"
 
-                if issubclass(read_type, (Char, Wchar, Int)):
-                    count *= read_type.size
-                    getter = f"buf[{size}:{size + count}]"
-                else:
-                    getter = f"data[{slice_index}:{slice_index + count}]"
-                    slice_index += count
-            elif issubclass(read_type, (Char, Wchar, Int)):
-                getter = f"buf[{size}:{size + read_type.size}]"
-            else:
-                getter = f"data[{slice_index}]"
-                slice_index += 1
+        if packed_fields:
+            yield from self._generate_packed(packed_fields)
 
-            if issubclass(read_type, (Wchar, Int)):
-                # Types that parse bytes further down to their own type
-                parser_template = "{type}({getter})"
-            else:
-                # All other types can be simply intialized
-                parser_template = "type.__call__({type}, {getter})"
+    def _generate_structure(self, field: Field) -> Iterator[str]:
+        name = self._map_field(field)
+        yield f"    self.{name} = {field.type.__name__}({self.bitbuffer})"
 
-            # Create the final reading code
-            if issubclass(field_type, Array):
-                reads.append(f"_t = {self._map_field(field)}")
-                reads.append("_et = _t.type")
-
-                if issubclass(field_type.type, Int):
-                    reads.append(f"_b = {getter}")
-                    item_parser = parser_template.format(type="_et", getter=f"_b[i:i + {field_type.type.size}]")
-                    list_comp = f"[{item_parser} for i in range(0, {count}, {field_type.type.size})]"
-                elif issubclass(field_type.type, Pointer):
-                    item_parser = "_et.__new__(_et, e, stream, r)"
-                    list_comp = f"[{item_parser} for e in {getter}]"
-                else:
-                    item_parser = parser_template.format(type="_et", getter="e")
-                    list_comp = f"[{item_parser} for e in {getter}]"
-
-                parser = f"type.__call__(_t, {list_comp})"
-            elif issubclass(field_type, CharArray):
-                parser = f"type.__call__({self._map_field(field)}, {getter})"
-            elif issubclass(field_type, Pointer):
-                reads.append(f"_pt = {self._map_field(field)}")
-                parser = f"_pt.__new__(_pt, {getter}, stream, r)"
-            else:
-                parser = parser_template.format(type=self._map_field(field), getter=getter)
-
-            reads.append(f'r["{field._name}"] = {parser}')
-            reads.append(f's["{field._name}"] = {field_type.size}')
-            reads.append("")  # Generates a newline in the resulting code
-
-            size += field_type.size
-
-        fmt = _optimize_struct_fmt(info)
-        if fmt == "x" or (len(fmt) == 2 and fmt[1] == "x"):
-            unpack = ""
+    def _generate_array(self, field: Field) -> Iterator[str]:
+        name = self._map_field(field)
+        if isinstance(field.type, (CharArray, WcharArray)):
+            yield f"    self.{name} = {field.type.__name__}({self.bitbuffer})"
         else:
-            unpack = f'data = _struct(cls.cs.endian, "{fmt}").unpack(buf)\n'
+            yield f"    self.{name} = [{field.type.type.__name__}({self.bitbuffer}) for _ in range({field.type.num_entries})]"
 
-        template = f"""
-        buf = stream.read({size})
-        if len(buf) != {size}: raise EOFError()
-        {unpack}
-        """
+    def _generate_bits(self, field: Field) -> Iterator[str]:
+        name = self._map_field(field)
+        yield f"    self.{name} = {field.type.__name__}.read_bits({self.bitbuffer}, {field.type.bits})"
 
-        yield dedent(template) + "\n".join(reads)
+    def _generate_packed(self, fields: list[Field]) -> Iterator[str]:
+        info = _generate_struct_info(self.cs, fields, self.align)
+        fmt = _optimize_struct_fmt(info)
+        if not fmt:
+            return
+
+        yield f"    data = {self.bitbuffer_name}.read({_struct.calcsize(fmt)})"
+        yield "    if len(data) != 0:"
+        yield f"        unpacked = _struct.unpack('{fmt}', data)"
+        yield "        offset = 0"
+
+        for field, count, char in _generate_struct_info(self.cs, fields, self.align):
+            if field is None:
+                yield "        offset += 1"
+                continue
+
+            name = self._map_field(field)
+            if char == "x":
+                yield "        offset += 1"
+            else:
+                if count > 1:
+                    yield f"        self.{name} = unpacked[offset:offset+{count}]"
+                    yield f"        offset += {count}"
+                else:
+                    yield f"        self.{name} = unpacked[offset]"
+                    yield "        offset += 1"
 
 
 def _generate_struct_info(cs: cstruct, fields: list[Field], align: bool = False) -> Iterator[tuple[Field, int, str]]:
