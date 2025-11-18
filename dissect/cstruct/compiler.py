@@ -139,13 +139,23 @@ class _ReadSourceGenerator:
         bits_remaining = 0
         bits_rollover = False
 
-        def flush() -> Iterator[str]:
-            if current_block:
-                if self.align and current_block[0].offset is None:
-                    yield f"stream.seek(-stream.tell() & ({current_block[0].alignment} - 1), {io.SEEK_CUR})"
+        def flush() ->Iterator[str]:
+            """TODO: Implement this function"""
+            nonlocal current_block
+            if not current_block:
+                return
 
-                yield from self._generate_packed(current_block)
-                current_block[:] = []
+            fields = current_block
+            current_block = []
+    
+            if len(fields) == 1:
+                field = fields[0]
+                if issubclass(field.type, (Int, Char, Wchar, Void, Packed)):
+                    yield from self._generate_packed(fields)
+                else:
+                    yield from self._generate_structure(field)
+            else:
+                yield from self._generate_packed(fields)
 
         def align_to_field(field: Field) -> Iterator[str]:
             nonlocal current_offset
