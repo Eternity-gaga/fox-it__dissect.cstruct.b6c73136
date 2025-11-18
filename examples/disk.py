@@ -84,6 +84,7 @@ SECTOR_SIZE = 512
 
 class Partition:
     def __init__(self, disk, offset, size, vtype, name, guid=None):
+        """TODO: Implement this function"""
         self.disk = disk
         self.offset = offset
         self.size = size
