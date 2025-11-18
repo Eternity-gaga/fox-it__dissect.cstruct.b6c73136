@@ -201,6 +201,7 @@ class _overload:
     """
 
     def __init__(self, func: Callable[..., Any]) -> None:
+        """Initialize the descriptor with the function to be called."""
         self.func = func
 
     def __get__(self, instance: BaseType | None, owner: type[BaseType]) -> Callable[[], bytes]:
@@ -236,44 +237,39 @@ class BaseArray(BaseType):
             x[] -> None -> null-terminated.
             x[expr] -> expr -> dynamic length.
     """
-
     type: ClassVar[type[BaseType]]
     num_entries: ClassVar[int | Expression | None]
     null_terminated: ClassVar[bool]
 
     @classmethod
     def __default__(cls) -> BaseType:
-        return type.__call__(
-            cls, [cls.type.__default__()] * (cls.num_entries if isinstance(cls.num_entries, int) else 0)
-        )
+        """Return an empty list as the default value for arrays."""
+        return []
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[BaseType]:
-        if cls.null_terminated:
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None) = None) -> list[BaseType]:
+        """Read an array from the stream based on its type."""
+        if cls.num_entries is None:
+            # Null-terminated array
             return cls.type._read_0(stream, context)
+        
+        if isinstance(cls.num_entries, Expression):
+            # Dynamic size array
+            count = cls.num_entries.evaluate(context or {})
+        else:
+            # Fixed size array
+            count = cls.num_entries
 
-        if isinstance(cls.num_entries, int):
-            num = max(0, cls.num_entries)
-        elif cls.num_entries is None:
-            num = EOF
-        elif isinstance(cls.num_entries, Expression):
-            try:
-                num = max(0, cls.num_entries.evaluate(context))
-            except Exception:
-                if cls.num_entries.expression != "EOF":
-                    raise
-                num = EOF
+        if count < 0:
+            raise ArraySizeError(f"Negative array size: {count}")
 
-        return cls.type._read_array(stream, num, context)
+        return cls.type._read_array(stream, count, context)
 
     @classmethod
     def _write(cls, stream: BinaryIO, data: list[Any]) -> int:
+        """Write an array to the stream."""
         if cls.null_terminated:
             return cls.type._write_0(stream, data)
-
-        if not cls.dynamic and cls.num_entries != (actual_size := len(data)):
-            raise ArraySizeError(f"Expected static array size {cls.num_entries}, got {actual_size} instead.")
-
         return cls.type._write_array(stream, data)
 
 
