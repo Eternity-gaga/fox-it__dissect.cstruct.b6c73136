@@ -189,13 +189,8 @@ def _dumpstruct(
     return None
 
 
-def dumpstruct(
-    obj: Structure | type[Structure],
-    data: bytes | None = None,
-    offset: int = 0,
-    color: bool = True,
-    output: str = "print",
-) -> str | None:
+def dumpstruct(obj: (Structure | type[Structure]), data: (bytes | None)=
+    None, offset: int=0, color: bool=True, output: str='print') ->(str | None):
     """Dump a structure or parsed structure instance.
 
     Prints a colorized hexdump and parsed structure output.
@@ -206,14 +201,18 @@ def dumpstruct(
         offset: Byte offset of the hexdump.
         output: Output format, can be 'print' or 'string'.
     """
-    if output not in ("print", "string"):
-        raise ValueError(f"Invalid output argument: {output!r} (should be 'print' or 'string').")
-
-    if isinstance(obj, Structure):
-        return _dumpstruct(obj, obj.dumps(), offset, color, output)
-    if issubclass(obj, Structure) and data is not None:
-        return _dumpstruct(obj(data), data, offset, color, output)
-    raise ValueError("Invalid arguments")
+    if isinstance(obj, type) and issubclass(obj, Structure):
+        if data is None:
+            raise ValueError("data must be provided when obj is a Structure type")
+        obj = obj(data)
+    
+    if not isinstance(obj, Structure):
+        raise TypeError(f"obj must be a Structure instance or type, got {type(obj)}")
+    
+    if data is None:
+        data = bytes(obj)
+    
+    return _dumpstruct(obj, data, offset, color, output)
 
 
 def pack(value: int, size: int | None = None, endian: str = "little") -> bytes:
@@ -293,7 +292,7 @@ def u8(value: bytes, endian: str = "little", sign: bool = False) -> int:
     return unpack(value, 8, endian, sign)
 
 
-def u16(value: bytes, endian: str = "little", sign: bool = False) -> int:
+def u16(value: bytes, endian: str='little', sign: bool=False) ->int:
     """Unpack a 16 bit integer.
 
     Arguments:

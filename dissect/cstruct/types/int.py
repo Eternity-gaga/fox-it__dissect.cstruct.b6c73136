@@ -24,16 +24,19 @@ class Int(int, BaseType):
         return cls.from_bytes(data, ENDIANNESS_MAP[cls.cs.endian], signed=cls.signed)
 
     @classmethod
-    def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Self:
-        result = []
-
+    def _read_0(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->Self:
+        """TODO: Implement this function"""
+        data = bytearray()
         while True:
-            if (value := cls._read(stream, context)) == 0:
+            byte = stream.read(1)
+            if not byte:
+                raise EOFError("Reached end of stream before finding null terminator")
+            if byte == b'\x00':
                 break
-
-            result.append(value)
-
-        return result
+            data += byte
+    
+        return cls.from_bytes(data, ENDIANNESS_MAP[cls.cs.endian], signed=cls.signed)
 
     @classmethod
     def _write(cls, stream: BinaryIO, data: int) -> int:
