@@ -107,29 +107,25 @@ class _ReadSourceGenerator:
 
         return classmethod(obj)
 
-    def generate_source(self) -> str:
-        preamble = """
-        r = {}
-        s = {}
-        o = stream.tell()
-        """
+    def generate_source(self) ->str:
+        """TODO: Implement this function"""
+        source = [
+            "def _read(stream, context=None):",
+            "    if context is None: context = {}",
+            "    r = {}",
+            "    s = {}",
+            "    o = stream.tell()",
+            "    bit_reader = BitBuffer(stream)",
+        ]
 
-        if any(field.bits for field in self.fields):
-            preamble += "bit_reader = BitBuffer(stream, cls.cs.endian)\n"
+        source.extend(indent(str(line), "    ") for line in self._generate_fields())
 
-        read_code = "\n".join(self._generate_fields())
+        source.extend([
+            "    return cls(**r, _sizes=s, _stream=stream, _offset=o)",
+            "",
+        ])
 
-        outro = """
-        obj = type.__call__(cls, **r)
-        obj._sizes = s
-        obj._values = r
-
-        return obj
-        """
-
-        code = indent(dedent(preamble).lstrip() + read_code + dedent(outro), "    ")
-
-        return f"def _read(cls, stream, context=None):\n{code}"
+        return "\n".join(source)
 
     def _generate_fields(self) -> Iterator[str]:
         current_offset = 0
