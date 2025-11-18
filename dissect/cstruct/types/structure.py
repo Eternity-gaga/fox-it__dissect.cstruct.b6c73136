@@ -696,28 +696,21 @@ def _make_union__init__(fields: list[str]) -> str:
 
 
 @_codegen
-def _make__eq__(fields: list[str]) -> str:
+def _make__eq__(fields: list[str]) ->str:
     """Generates an ``__eq__`` method for a class with the specified fields.
 
     Args:
         fields: List of field names.
     """
-    self_vals = ",".join(f"self.{name}" for name in fields)
-    other_vals = ",".join(f"other.{name}" for name in fields)
-
-    if self_vals:
-        self_vals += ","
-    if other_vals:
-        other_vals += ","
-
-    # In the future this could be a looser check, e.g. an __eq__ on the classes, which compares the fields
+    if not fields:
+        return "def __eq__(self, other):\n    return isinstance(other, self.__class__)"
+    
+    comparisons = " and ".join(f"self.{field} == other.{field}" for field in fields)
     code = f"""
     def __eq__(self, other):
-        if self.__class__ is other.__class__:
-            return ({self_vals}) == ({other_vals})
-        return False
+        return isinstance(other, self.__class__) and {comparisons}
     """
-
+    
     return dedent(code)
 
 
