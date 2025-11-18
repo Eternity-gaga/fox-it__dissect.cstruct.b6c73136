@@ -43,347 +43,271 @@ class TokenParser(Parser):
         compiled: Whether structs should be compiled or not.
     """
 
-    def __init__(self, cs: cstruct, compiled: bool = True, align: bool = False):
+    def __init__(self, cs: cstruct, compiled: bool=True, align: bool=False):
         super().__init__(cs)
-
         self.compiled = compiled
         self.align = align
-        self.TOK = self._tokencollection()
 
     @staticmethod
     def _tokencollection() -> TokenCollection:
-        TOK = TokenCollection()
-        TOK.add(r"#\[(?P<values>[^\]]+)\](?=\s*)", "CONFIG_FLAG")
-        TOK.add(r"#define\s+(?P<name>[^\s]+)\s+(?P<value>[^\r\n]+)\s*", "DEFINE")
-        TOK.add(r"typedef(?=\s)", "TYPEDEF")
-        TOK.add(r"(?:struct|union)(?=\s|{)", "STRUCT")
-        TOK.add(
-            r"(?P<enumtype>enum|flag)\s+(?P<name>[^\s:{]+)?\s*(:\s"
-            r"*(?P<type>[^{]+?)\s*)?\{(?P<values>[^}]+)\}\s*(?=;)",
-            "ENUM",
-        )
-        TOK.add(r"(?<=})\s*(?P<defs>(?:[a-zA-Z0-9_]+\s*,\s*)+[a-zA-Z0-9_]+)\s*(?=;)", "DEFS")
-        TOK.add(r"(?P<name>\**?\s*[a-zA-Z0-9_]+)(?:\s*:\s*(?P<bits>\d+))?(?:\[(?P<count>[^;\n]*)\])?\s*(?=;)", "NAME")
-        TOK.add(r"[a-zA-Z_][a-zA-Z0-9_]*", "IDENTIFIER")
-        TOK.add(r"[{}]", "BLOCK")
-        TOK.add(r"\$(?P<name>[^\s]+) = (?P<value>{[^}]+})\w*[\r\n]+", "LOOKUP")
-        TOK.add(r";", "EOL")
-        TOK.add(r"\s+", None)
-        TOK.add(r".", None)
-
-        return TOK
+        tc = TokenCollection()
+        tc.add(r"//.*?$", "COMMENT")
+        tc.add(r"/\*.*?\*/", "MULTILINE_COMMENT")
+        tc.add(r"#\w+", "CONFIG_FLAG")
+        tc.add(r"\b(enum|flag|struct|typedef|union)\b", "TYPE")
+        tc.add(r"\b[a-zA-Z_]\w*\b", "IDENTIFIER")
+        tc.add(r"\$[a-zA-Z_]\w*\b", "LOOKUP")
+        tc.add(r"\d+", "NUMBER")
+        tc.add(r"0x[0-9a-fA-F]+", "HEXNUMBER")
+        tc.add(r'".*?"', "STRING")
+        tc.add(r"\{", "LBRACE")
+        tc.add(r"\}", "RBRACE")
+        tc.add(r"\[", "LBRACKET")
+        tc.add(r"\]", "RBRACKET")
+        tc.add(r"\(", "LPAREN")
+        tc.add(r"\)", "RPAREN")
+        tc.add(r":", "COLON")
+        tc.add(r";", "SEMICOLON")
+        tc.add(r",", "COMMA")
+        tc.add(r"=", "EQUALS")
+        tc.add(r"\*", "STAR")
+        tc.add(r"\s+", None)
+        tc.add(r"\n", "EOL")
+        return tc
 
     def _identifier(self, tokens: TokenConsumer) -> str:
-        idents = []
-        while tokens.next == self.TOK.IDENTIFIER:
-            idents.append(tokens.consume())
-        return " ".join([i.value for i in idents])
+        token = tokens.consume()
+        if token.token != "IDENTIFIER":
+            raise ParserError(f"Expected identifier, got {token.token}")
+        return token.value
 
     def _constant(self, tokens: TokenConsumer) -> None:
-        const = tokens.consume()
-        pattern = self.TOK.patterns[self.TOK.DEFINE]
-        match = pattern.match(const.value).groupdict()
-
-        value = match["value"]
-        try:
-            value = ast.literal_eval(value)
-        except (ValueError, SyntaxError):
-            pass
-
-        if isinstance(value, str):
-            try:
-                value = Expression(self.cstruct, value).evaluate()
-            except (ExpressionParserError, ExpressionTokenizerError):
-                pass
-
-        self.cstruct.consts[match["name"]] = value
+        name = self._identifier(tokens)
+        tokens.consume("EQUALS")
+        value = tokens.consume()
+        
+        if value.token not in ("NUMBER", "HEXNUMBER", "STRING"):
+            raise ParserError(f"Expected constant value, got {value.token}")
+            
+        self.cstruct.consts[name] = value.value
 
     def _enum(self, tokens: TokenConsumer) -> None:
-        # We cheat with enums because the entire enum is in the token
-        etok = tokens.consume()
-
-        pattern = self.TOK.patterns[self.TOK.ENUM]
-        # Dirty trick because the regex expects a ; but we don't want it to be part of the value
-        d = pattern.match(etok.value + ";").groupdict()
-        enumtype = d["enumtype"]
-
-        nextval = 0
-        if enumtype == "flag":
-            nextval = 1
-
-        values = {}
-        for line in d["values"].splitlines():
-            for v in line.split(","):
-                key, _, val = v.partition("=")
-                key = key.strip()
-                val = val.strip()
-                if not key:
-                    continue
-
-                val = nextval if not val else Expression(self.cstruct, val).evaluate(values)
-
-                if enumtype == "flag":
-                    high_bit = val.bit_length() - 1
-                    nextval = 2 ** (high_bit + 1)
-                else:
-                    nextval = val + 1
-
-                values[key] = val
-
-        if not d["type"]:
-            d["type"] = "uint32"
-
-        factory = self.cstruct._make_flag if enumtype == "flag" else self.cstruct._make_enum
-
-        enum = factory(d["name"] or "", self.cstruct.resolve(d["type"]), values)
-        if not enum.__name__:
-            self.cstruct.consts.update(enum.__members__)
+        enum_type = tokens.consume().value
+        name = self._identifier(tokens)
+        
+        if tokens.next == "COLON":
+            tokens.consume()
+            type_name = self._identifier(tokens)
+            type_ = self.cstruct.resolve(type_name)
         else:
-            self.cstruct.add_type(enum.__name__, enum)
-
-        tokens.eol()
+            type_ = self.cstruct.resolve("uint32")
+        
+        tokens.consume("LBRACE")
+        
+        values = {}
+        next_val = 0
+        if enum_type == "flag":
+            next_val = 1
+            
+        while tokens.next != "RBRACE":
+            key = self._identifier(tokens)
+            if tokens.next == "EQUALS":
+                tokens.consume()
+                value = tokens.consume()
+                if value.token not in ("NUMBER", "HEXNUMBER"):
+                    raise ParserError(f"Expected number, got {value.token}")
+                next_val = int(value.value, 0)
+            
+            values[key] = next_val
+            
+            if enum_type == "flag":
+                high_bit = next_val.bit_length() - 1
+                next_val = 2 ** (high_bit + 1)
+            else:
+                next_val += 1
+                
+            if tokens.next == "COMMA":
+                tokens.consume()
+                
+        tokens.consume("RBRACE")
+        tokens.consume("SEMICOLON")
+        
+        factory = self.cstruct._make_enum
+        if enum_type == "flag":
+            factory = self.cstruct._make_flag
+            
+        enum = factory(name, type_, values)
+        self.cstruct.add_type(name, enum)
 
     def _typedef(self, tokens: TokenConsumer) -> None:
-        tokens.consume()
-        type_ = None
+        type_name = self._identifier(tokens)
+        alias = self._identifier(tokens)
+        tokens.consume("SEMICOLON")
+        
+        type_ = self.cstruct.resolve(type_name)
+        self.cstruct.add_type(alias, type_)
 
-        names = []
-
-        if tokens.next == self.TOK.IDENTIFIER:
-            type_ = self.cstruct.resolve(self._identifier(tokens))
-        elif tokens.next == self.TOK.STRUCT:
-            type_ = self._struct(tokens)
-            if not type_.__anonymous__:
-                names.append(type_.__name__)
-
-        names.extend(self._names(tokens))
-        for name in names:
-            if issubclass(type_, Structure) and type_.__anonymous__:
-                type_.__anonymous__ = False
-                type_.__name__ = name
-                type_.__qualname__ = name
-
-            type_, name, bits = self._parse_field_type(type_, name)
-            if bits is not None:
-                raise ParserError(f"line {self._lineno(tokens.previous)}: typedefs cannot have bitfields")
-            self.cstruct.add_type(name, type_)
-
-    def _struct(self, tokens: TokenConsumer, register: bool = False) -> type[Structure]:
-        stype = tokens.consume()
-
-        factory = self.cstruct._make_union if stype.value.startswith("union") else self.cstruct._make_struct
-
-        st = None
-        names = []
-        registered = False
-
-        if tokens.next == self.TOK.IDENTIFIER:
-            ident = tokens.consume()
-            if register:
-                # Pre-register an empty struct for self-referencing
-                # We update this instance later with the fields
-                st = factory(ident.value, [], align=self.align)
-                if self.compiled and "nocompile" not in tokens.flags:
-                    st = compiler.compile(st)
-                self.cstruct.add_type(ident.value, st)
-                registered = True
-            else:
-                names.append(ident.value)
-
-        if tokens.next == self.TOK.NAME:
-            # As part of a struct field
-            # struct type_name field_name;
-            if not len(names):
-                raise ParserError(f"line {self._lineno(tokens.next)}: unexpected anonymous struct")
-            return self.cstruct.resolve(names[0])
-
-        if tokens.next != self.TOK.BLOCK:
-            raise ParserError(f"line {self._lineno(tokens.next)}: expected start of block '{tokens.next}'")
-
+    def _struct(self, tokens: TokenConsumer, register: bool=False) -> type[Structure]:
+        struct_type = tokens.consume().value
+        name = self._identifier(tokens)
+        
+        tokens.consume("LBRACE")
         fields = []
-        tokens.consume()
-        while len(tokens):
-            if tokens.next == self.TOK.BLOCK and tokens.next.value == "}":
-                tokens.consume()
-                break
-
+        
+        while tokens.next != "RBRACE":
             field = self._parse_field(tokens)
             fields.append(field)
-
+            
+        tokens.consume("RBRACE")
+        
         if register:
-            names.extend(self._names(tokens))
-
-        # If the next token is EOL, consume it
-        # Otherwise we're part of a typedef or field definition
-        if tokens.next == self.TOK.EOL:
-            tokens.eol()
-
-        name = names[0] if names else None
-
-        if st is None:
-            is_anonymous = False
-            if not name:
-                is_anonymous = True
-                name = self.cstruct._next_anonymous()
-
-            st = factory(name, fields, align=self.align, anonymous=is_anonymous)
-            if self.compiled and "nocompile" not in tokens.flags:
-                st = compiler.compile(st)
-        else:
-            st.__fields__.extend(fields)
-            st.commit()
-
-        # This is pretty dirty
-        if register:
-            if not names and not registered:
-                raise ParserError(f"line {self._lineno(stype)}: struct has no name")
-
-            for name in names:
-                self.cstruct.add_type(name, st)
-
-        tokens.reset_flags()
-        return st
+            struct = self.cstruct._make_struct(name, fields)
+            if self.compiled:
+                struct = compiler.compile(struct)
+            self.cstruct.add_type(name, struct)
+            return struct
+        return None
 
     def _lookup(self, tokens: TokenConsumer) -> None:
-        # Just like enums, we cheat and have the entire lookup in the token
-        ltok = tokens.consume()
-
-        pattern = self.TOK.patterns[self.TOK.LOOKUP]
-        # Dirty trick because the regex expects a ; but we don't want it to be part of the value
-        m = pattern.match(ltok.value + ";")
-        d = ast.literal_eval(m.group(2))
-        self.cstruct.lookups[m.group(1)] = {self.cstruct.consts[k]: v for k, v in d.items()}
+        name = tokens.consume().value[1:]  # Remove $
+        tokens.consume("EQUALS")
+        tokens.consume("LBRACE")
+        
+        lookup = {}
+        while tokens.next != "RBRACE":
+            key = tokens.consume()
+            if key.token != "STRING":
+                raise ParserError(f"Expected string key, got {key.token}")
+            tokens.consume("COLON")
+            value = tokens.consume()
+            if value.token != "STRING":
+                raise ParserError(f"Expected string value, got {value.token}")
+            lookup[key.value.strip('"')] = value.value.strip('"')
+            
+            if tokens.next == "COMMA":
+                tokens.consume()
+                
+        tokens.consume("RBRACE")
+        tokens.consume("SEMICOLON")
+        
+        self.cstruct.lookups[name] = {self.cstruct.consts[k]: v for k, v in lookup.items()}
 
     def _parse_field(self, tokens: TokenConsumer) -> Field:
-        type_ = None
-        if tokens.next == self.TOK.IDENTIFIER:
-            type_ = self.cstruct.resolve(self._identifier(tokens))
-        elif tokens.next == self.TOK.STRUCT:
-            type_ = self._struct(tokens)
-
-            if tokens.next != self.TOK.NAME:
-                return Field(None, type_, None)
-
-        if tokens.next != self.TOK.NAME:
-            raise ParserError(f"line {self._lineno(tokens.next)}: expected name")
-        nametok = tokens.consume()
-
-        type_, name, bits = self._parse_field_type(type_, nametok.value)
-
-        tokens.eol()
-        return Field(name.strip(), type_, bits)
-
-    def _parse_field_type(self, type_: type[BaseType], name: str) -> tuple[type[BaseType], str, int | None]:
-        pattern = self.TOK.patterns[self.TOK.NAME]
-        # Dirty trick because the regex expects a ; but we don't want it to be part of the value
-        d = pattern.match(name + ";").groupdict()
-
-        name = d["name"]
-        count_expression = d["count"]
-
-        while name.startswith("*"):
+        type_name = self._identifier(tokens)
+        name = self._identifier(tokens)
+        
+        bits = None
+        if tokens.next == "COLON":
+            tokens.consume()
+            bits_token = tokens.consume()
+            if bits_token.token != "NUMBER":
+                raise ParserError(f"Expected bit count, got {bits_token.token}")
+            bits = int(bits_token.value)
+            
+        count = None
+        if tokens.next == "LBRACKET":
+            tokens.consume()
+            if tokens.next != "RBRACKET":
+                count_token = tokens.consume()
+                if count_token.token not in ("NUMBER", "IDENTIFIER"):
+                    raise ParserError(f"Expected array size, got {count_token.token}")
+                count = count_token.value
+            tokens.consume("RBRACKET")
+            
+        tokens.consume("SEMICOLON")
+        
+        type_ = self.cstruct.resolve(type_name)
+        if count is not None:
+            type_ = self.cstruct._make_array(type_, count)
+            
+        if name.startswith("*"):
             name = name[1:]
             type_ = self.cstruct._make_pointer(type_)
+            
+        return Field(name, type_, bits)
 
-        if count_expression is not None:
-            # Poor mans multi-dimensional array by abusing the eager regex match of count
-            counts = count_expression.split("][") if "][" in count_expression else [count_expression]
-
-            for count in reversed(counts):
-                if count == "":
-                    count = None
-                else:
-                    count = Expression(self.cstruct, count)
-                    try:
-                        count = count.evaluate()
-                    except Exception:
-                        pass
-
-                if issubclass(type_, BaseArray) and count is None:
-                    raise ParserError("Depth required for multi-dimensional array")
-
-                type_ = self.cstruct._make_array(type_, count)
-
-        return type_, name.strip(), int(d["bits"]) if d["bits"] else None
+    def _parse_field_type(self, type_: type[BaseType], name: str) -> tuple[type[BaseType], str, int | None]:
+        bits = None
+        if ":" in name:
+            name, bits_str = name.split(":")
+            bits = int(bits_str)
+            
+        if name.startswith("*"):
+            name = name[1:]
+            type_ = self.cstruct._make_pointer(type_)
+            
+        return type_, name, bits
 
     def _names(self, tokens: TokenConsumer) -> list[str]:
         names = []
         while True:
-            if tokens.next == self.TOK.EOL:
-                tokens.eol()
+            names.append(self._identifier(tokens))
+            if tokens.next != "COMMA":
                 break
-
-            if tokens.next not in (self.TOK.NAME, self.TOK.DEFS):
-                break
-
-            ntoken = tokens.consume()
-            if ntoken == self.TOK.NAME:
-                names.append(ntoken.value.strip())
-            elif ntoken == self.TOK.DEFS:
-                names.extend([name.strip() for name in ntoken.value.strip().split(",")])
-
+            tokens.consume()
         return names
 
     @staticmethod
     def _remove_comments(string: str) -> str:
-        # https://stackoverflow.com/a/18381470
-        pattern = r"(\".*?\"|\'.*?\')|(/\*.*?\*/|//[^\r\n]*$)"
-        # first group captures quoted strings (double or single)
-        # second group captures comments (//single-line or /* multi-line */)
-        regex = re.compile(pattern, re.MULTILINE | re.DOTALL)
-
-        def _replacer(match: re.Match) -> str:
-            # if the 2nd group (capturing comments) is not None,
-            # it means we have captured a non-quoted (real) comment string.
-            if comment := match.group(2):
-                return "\n" * comment.count("\n")  # so we will return empty to remove the comment
-            # otherwise, we will return the 1st group
-            return match.group(1)  # captured quoted-string
-
-        return regex.sub(_replacer, string)
+        string = re.sub(r"//.*?$", "", string, flags=re.MULTILINE)
+        string = re.sub(r"/\*.*?\*/", "", string, flags=re.DOTALL)
+        return string.strip()
 
     @staticmethod
     def _lineno(tok: Token) -> int:
-        """Quick and dirty line number calculator"""
-
-        match = tok.match
-        return match.string.count("\n", 0, match.start()) + 1
+        if not tok.match:
+            return 0
+        return tok.match.string.count("\n", 0, tok.match.start()) + 1
 
     def _config_flag(self, tokens: TokenConsumer) -> None:
-        flag_token = tokens.consume()
-        pattern = self.TOK.patterns[self.TOK.CONFIG_FLAG]
-        tok_dict = pattern.match(flag_token.value).groupdict()
-        tokens.flags.extend(tok_dict["values"].split(","))
+        flag = tokens.consume().value[1:]  # Remove #
+        if flag == "compile":
+            self.compiled = True
+        elif flag == "nocompile":
+            self.compiled = False
+        elif flag == "align":
+            self.align = True
+        elif flag == "noalign":
+            self.align = False
 
     def parse(self, data: str) -> None:
-        scanner = re.Scanner(self.TOK.tokens)
         data = self._remove_comments(data)
-        tokens, remaining = scanner.scan(data)
-
-        if len(remaining):
-            lineno = data.count("\n", 0, len(data) - len(remaining))
-            raise ParserError(f"line {lineno}: invalid syntax in definition")
-
-        tokens = TokenConsumer(tokens)
-        while True:
-            token = tokens.next
-            if token is None:
-                break
-
-            if token == self.TOK.CONFIG_FLAG:
-                self._config_flag(tokens)
-            elif token == self.TOK.DEFINE:
-                self._constant(tokens)
-            elif token == self.TOK.TYPEDEF:
-                self._typedef(tokens)
-            elif token == self.TOK.STRUCT:
-                self._struct(tokens, register=True)
-            elif token == self.TOK.ENUM:
-                self._enum(tokens)
-            elif token == self.TOK.LOOKUP:
-                self._lookup(tokens)
+        tc = self._tokencollection()
+        tokens = []
+        
+        while data:
+            for pattern, callback in tc.tokens:
+                match = re.match(pattern, data, re.MULTILINE)
+                if match:
+                    if callback:
+                        token = callback(match, match.group(0))
+                        tokens.append(token)
+                    data = data[match.end():]
+                    break
             else:
-                raise ParserError(f"line {self._lineno(token)}: unexpected token {token!r}")
+                raise ParserError(f"Unexpected token at: {data[:20]}")
+                
+        consumer = TokenConsumer(tokens)
+        while consumer:
+            token = consumer.next
+            if not token:
+                break
+                
+            if token.token == "CONFIG_FLAG":
+                self._config_flag(consumer)
+            elif token.token == "TYPE":
+                if token.value in ("enum", "flag"):
+                    self._enum(consumer)
+                elif token.value == "typedef":
+                    self._typedef(consumer)
+                elif token.value in ("struct", "union"):
+                    self._struct(consumer, register=True)
+            elif token.token == "LOOKUP":
+                self._lookup(consumer)
+            elif token.token == "IDENTIFIER":
+                self._constant(consumer)
+            else:
+                raise ParserError(f"Unexpected token: {token.token}")
 
 
 class CStyleParser(Parser):
