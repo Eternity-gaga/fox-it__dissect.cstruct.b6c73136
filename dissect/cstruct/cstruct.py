@@ -188,17 +188,21 @@ class cstruct:
         self._anonymous_count = 0
 
     def __getattr__(self, attr: str) -> Any:
-        try:
-            return self.consts[attr]
-        except KeyError:
-            pass
+        """Resolve types when accessed as attributes.
 
-        try:
-            return self.resolve(self.typedefs[attr])
-        except KeyError:
-            pass
+        Args:
+            attr: The attribute name to resolve.
 
-        raise AttributeError(f"Invalid attribute: {attr}")
+        Returns:
+            The resolved type.
+
+        Raises:
+            AttributeError: If the type cannot be resolved.
+        """
+        try:
+            return self.resolve(attr)
+        except ResolveError:
+            raise AttributeError(attr)
 
     def _next_anonymous(self) -> str:
         name = f"__anonymous_{self._anonymous_count}__"
