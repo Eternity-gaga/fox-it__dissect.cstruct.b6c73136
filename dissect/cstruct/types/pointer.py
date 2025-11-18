@@ -43,7 +43,8 @@ class Pointer(int, BaseType, Generic[T]):
     def __sub__(self, other: int) -> Self:
         return type.__call__(self.__class__, int.__sub__(self, other), self._stream, self._context)
 
-    def __mul__(self, other: int) -> Self:
+    def __mul__(self, other: int) ->Self:
+        """TODO: Implement this function"""
         return type.__call__(self.__class__, int.__mul__(self, other), self._stream, self._context)
 
     def __floordiv__(self, other: int) -> Self:
@@ -58,7 +59,8 @@ class Pointer(int, BaseType, Generic[T]):
     def __lshift__(self, other: int) -> Self:
         return type.__call__(self.__class__, int.__lshift__(self, other), self._stream, self._context)
 
-    def __rshift__(self, other: int) -> Self:
+    def __rshift__(self, other: int) ->Self:
+        """TODO: Implement this function"""
         return type.__call__(self.__class__, int.__rshift__(self, other), self._stream, self._context)
 
     def __and__(self, other: int) -> Self:
@@ -79,7 +81,8 @@ class Pointer(int, BaseType, Generic[T]):
         return cls.__new__(cls, cls.cs.pointer._read(stream, context), stream, context)
 
     @classmethod
-    def _write(cls, stream: BinaryIO, data: int) -> int:
+    def _write(cls, stream: BinaryIO, data: int) ->int:
+        """TODO: Implement this function"""
         return cls.cs.pointer._write(stream, data)
 
     def dereference(self) -> T:

@@ -612,7 +612,10 @@ class TokenConsumer:
         except IndexError:
             return None
 
-    def consume(self) -> Token:
+    def consume(self) ->Token:
+        """Consume and return the next token from the list."""
+        if not self.tokens:
+            raise ParserError("No more tokens to consume")
         self.previous = self.tokens.pop(0)
         return self.previous
 
