@@ -83,7 +83,9 @@ SECTOR_SIZE = 512
 
 
 class Partition:
+
     def __init__(self, disk, offset, size, vtype, name, guid=None):
+        """TODO: Implement this function"""
         self.disk = disk
         self.offset = offset
         self.size = size
@@ -92,7 +94,17 @@ class Partition:
         self.guid = guid
 
     def __repr__(self):
-        return f"<Partition offset=0x{self.offset:x} size=0x{self.size:x} type={self.type} name={self.name}>"
+        """TODO: Implement this function"""
+        parts = [
+            f"offset=0x{self.offset:x}",
+            f"size=0x{self.size:x}",
+            f"type={self.type!r}",
+        ]
+        if self.name is not None:
+            parts.append(f"name={self.name!r}")
+        if self.guid is not None:
+            parts.append(f"guid={self.guid!r}")
+        return f"<Partition {' '.join(parts)}>"
 
 
 def partitions(fh_part, mbr_part, offset):
