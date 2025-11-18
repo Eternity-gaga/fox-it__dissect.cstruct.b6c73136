@@ -414,11 +414,10 @@ def _optimize_struct_fmt(info: Iterator[tuple[Field, int, str]]) -> str:
     return "".join(f"{count if count > 1 else ''}{char}" for count, char in chars)
 
 
-def _get_read_type(cs: cstruct, type_: type[BaseType]) -> type[BaseType]:
-    if issubclass(type_, (Enum, Flag)):
-        type_ = type_.type
-
+def _get_read_type(cs: cstruct, type_: type[BaseType]) ->type[BaseType]:
+    """Get the appropriate type to use for reading data from a stream."""
+    if isinstance(type_, EnumMetaType):
+        return type_.type
     if issubclass(type_, Pointer):
-        type_ = cs.pointer
-
-    return cs.resolve(type_)
+        return type_.type
+    return type_
