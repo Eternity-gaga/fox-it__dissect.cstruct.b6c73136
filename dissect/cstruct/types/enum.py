@@ -69,10 +69,19 @@ class EnumMetaType(EnumMeta, MetaType):
     @overload
     def __getitem__(cls: type[_S], name: int) -> Array: ...
 
-    def __getitem__(cls: type[_S], name: str | int) -> _S | Array:
+    def __getitem__(cls: type[_S], name: (str | int)) ->(_S | Array):
+        """TODO: Implement this function"""
         if isinstance(name, str):
-            return super().__getitem__(name)
-        return MetaType.__getitem__(cls, name)
+            try:
+                return cls._member_map_[name]
+            except KeyError:
+                raise ValueError(f"{name} is not a valid {cls.__name__}")
+        elif isinstance(name, int):
+            if name < 0:
+                raise ValueError("Array length cannot be negative")
+            return Array(cls, name)
+        else:
+            raise TypeError(f"Enum indices must be strings or integers, not {type(name).__name__}")
 
     __len__ = MetaType.__len__
 
@@ -92,7 +101,8 @@ class EnumMetaType(EnumMeta, MetaType):
     def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
         return list(map(cls, cls.type._read_0(stream, context)))
 
-    def _write(cls, stream: BinaryIO, data: Enum) -> int:
+    def _write(cls, stream: BinaryIO, data: Enum) ->int:
+        """TODO: Implement this function"""
         return cls.type._write(stream, data.value)
 
     def _write_array(cls, stream: BinaryIO, array: list[BaseType | int]) -> int:
@@ -192,8 +202,16 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
 
         return self.value == other
 
-    def __ne__(self, value: int | Enum) -> bool:
-        return not self.__eq__(value)
+    def __ne__(self, value: (int | Enum)) ->bool:
+        """TODO: Implement this function"""
+        if isinstance(value, Enum) and value.__class__ is not self.__class__:
+            return True
+
+        # Python <= 3.10 compatibility
+        if isinstance(value, Enum):
+            value = value.value
+
+        return self.value != value
 
     def __hash__(self) -> int:
         return hash((self.__class__, self.name, self.value))

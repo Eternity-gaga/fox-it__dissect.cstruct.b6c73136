@@ -151,7 +151,8 @@ class MetaType(type):
 
         return [cls._read(stream, context) for _ in range(count)]
 
-    def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
+    def _read_0(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[Self]:
         """Internal function for reading null-terminated data.
 
         "Null" is type specific, so must be implemented per type.
@@ -160,7 +161,13 @@ class MetaType(type):
             stream: The stream to read from.
             context: Optional reading context.
         """
-        raise NotImplementedError
+        result = []
+        while True:
+            value = cls._read(stream, context)
+            if value == cls.__default__():
+                break
+            result.append(value)
+        return result
 
     def _write(cls, stream: BinaryIO, data: Any) -> int:
         raise NotImplementedError
@@ -278,9 +285,35 @@ class BaseArray(BaseType):
 
 
 class Array(list[T], BaseArray):
+
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[T]:
-        return cls(super()._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[T]:
+        """Read an array from a stream.
+        
+        Args:
+            stream: The stream to read from.
+            context: Optional reading context.
+            
+        Returns:
+            The read array of values.
+        """
+        if cls.null_terminated:
+            return cls.type._read_0(stream, context)
+
+        if isinstance(cls.num_entries, int):
+            num = max(0, cls.num_entries)
+        elif cls.num_entries is None:
+            num = EOF
+        elif isinstance(cls.num_entries, Expression):
+            try:
+                num = max(0, cls.num_entries.evaluate(context))
+            except Exception:
+                if cls.num_entries.expression != "EOF":
+                    raise
+                num = EOF
+
+        return cls.type._read_array(stream, num, context)
 
 
 def _is_readable_type(value: object) -> bool:
@@ -291,16 +324,21 @@ def _is_buffer_type(value: object) -> bool:
     return isinstance(value, (bytes, memoryview, bytearray))
 
 
-def _is_eof(stream: BinaryIO) -> bool:
+def _is_eof(stream: BinaryIO) ->bool:
     """Check if the stream has reached EOF."""
-    pos = stream.tell()
-    stream.read(1)
-
-    if stream.tell() == pos:
+    current_pos = stream.tell()
+    try:
+        # Try to read 1 byte
+        data = stream.read(1)
+        if not data:
+            return True
+        
+        # If we read something, seek back
+        stream.seek(current_pos)
+        return False
+    except:
+        # If any error occurs during read/seek, assume EOF
         return True
-
-    stream.seek(pos)
-    return False
 
 
 # As mentioned in the BaseType class, we correctly set the type here
