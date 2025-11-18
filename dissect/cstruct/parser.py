@@ -36,7 +36,7 @@ class Parser:
         raise NotImplementedError
 
 
-class TokenParser(Parser):
+class TokenParser():
     """
     Args:
         cs: An instance of cstruct.
@@ -493,44 +493,96 @@ class CStyleParser(Parser):
                     td = td.strip()
                     self.cstruct.add_type(td, st)
 
-    def _parse_fields(self, data: str) -> None:
-        fields = re.finditer(
-            r"(?P<type>[^\s]+)\s+(?P<name>[^\s\[:]+)(:(?P<bits>\d+))?(\[(?P<count>[^;\n]*)\])?;",
-            data,
-        )
+    def _parse_fields(self, data: str) -> list[Field]:
+        """Parse field definitions from a C-style struct definition.
 
-        result = []
-        for f in fields:
-            d = f.groupdict()
-            if d["type"].startswith("//"):
+        Args:
+            data: The field definitions string from between the struct braces.
+
+        Returns:
+            A list of Field objects representing the parsed fields.
+        """
+        fields = []
+        # Split into individual field definitions
+        for line in data.split(';'):
+            line = line.strip()
+            if not line:
                 continue
 
-            type_ = self.cstruct.resolve(d["type"])
+            # Handle comments (though they should have been stripped already)
+            line = line.split('//')[0].strip()
+            if not line:
+                continue
 
-            d["name"] = d["name"].replace("(", "").replace(")", "")
+            # Parse type and name
+            type_parts = []
+            name_part = None
+            bits = None
+            array_size = None
 
-            # Maybe reimplement lazy type references later
-            # _type = TypeReference(self, d['type'])
-            if d["count"] is not None:
-                if d["count"] == "":
-                    count = None
+            # Split into tokens
+            tokens = re.split(r'(\*+|\s+|\[|\]|:)', line)
+            tokens = [t for t in tokens if t and not t.isspace()]
+
+            # Process tokens
+            i = 0
+            while i < len(tokens):
+                token = tokens[i]
+                if token == ':' and i + 1 < len(tokens):
+                    # Bitfield
+                    bits = int(tokens[i+1])
+                    i += 2
+                elif token == '[':
+                    # Array
+                    i += 1
+                    array_parts = []
+                    while i < len(tokens) and tokens[i] != ']':
+                        array_parts.append(tokens[i])
+                        i += 1
+                    array_size = ''.join(array_parts) if array_parts else None
+                    i += 1
+                elif not name_part:
+                    # Still in type/name section
+                    if tokens[i] == '*' or (i + 1 < len(tokens) and tokens[i+1] == '*'):
+                        # Pointer
+                        type_parts.append(token)
+                        while i < len(tokens) and tokens[i] == '*':
+                            type_parts.append('*')
+                            i += 1
+                    else:
+                        if not type_parts:
+                            type_parts.append(token)
+                        else:
+                            name_part = token
+                        i += 1
                 else:
-                    count = Expression(self.cstruct, d["count"])
-                    try:
-                        count = count.evaluate()
-                    except Exception:
-                        pass
+                    i += 1
 
-                type_ = self.cstruct._make_array(type_, count)
+            if not name_part and type_parts:
+                name_part = type_parts[-1]
+                type_parts = type_parts[:-1]
 
-            if d["name"].startswith("*"):
-                d["name"] = d["name"][1:]
-                type_ = self.cstruct._make_pointer(type_)
+            if not name_part:
+                continue
 
-            field = Field(d["name"], type_, int(d["bits"]) if d["bits"] else None)
-            result.append(field)
+            # Resolve type
+            type_str = ' '.join(type_parts).strip()
+            if not type_str:
+                continue
 
-        return result
+            type_obj = self.cstruct.resolve(type_str)
+
+            # Handle array
+            if array_size is not None:
+                try:
+                    array_size = Expression(self.cstruct, array_size).evaluate()
+                except Exception:
+                    pass
+                type_obj = self.cstruct._make_array(type_obj, array_size)
+
+            fields.append(Field(name_part.strip(), type_obj, bits))
+
+        return fields
 
     def _lookups(self, data: str, consts: dict[str, int]) -> None:
         r = re.finditer(r"\$(?P<name>[^\s]+) = ({[^}]+})\w*\n", data)

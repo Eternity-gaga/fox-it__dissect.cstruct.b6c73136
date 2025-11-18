@@ -201,6 +201,7 @@ class _overload:
     """
 
     def __init__(self, func: Callable[..., Any]) -> None:
+        """Initialize the descriptor with the function to be called."""
         self.func = func
 
     def __get__(self, instance: BaseType | None, owner: type[BaseType]) -> Callable[[], bytes]:
