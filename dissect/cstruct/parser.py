@@ -343,11 +343,13 @@ class TokenParser(Parser):
         return regex.sub(_replacer, string)
 
     @staticmethod
-    def _lineno(tok: Token) -> int:
+    def _lineno(tok: Token) ->int:
         """Quick and dirty line number calculator"""
-
-        match = tok.match
-        return match.string.count("\n", 0, match.start()) + 1
+        """TODO: Implement this function"""
+        if tok.match is None:
+            return 0
+        # Count the number of newlines before the token's starting position
+        return tok.match.string.count('\n', 0, tok.match.start()) + 1
 
     def _config_flag(self, tokens: TokenConsumer) -> None:
         flag_token = tokens.consume()
