@@ -739,19 +739,19 @@ def _make__bool__(fields: list[str]) -> str:
 
 
 @_codegen
-def _make__hash__(fields: list[str]) -> str:
+def _make__hash__(fields: list[str]) ->str:
     """Generates a ``__hash__`` method for a class with the specified fields.
 
     Args:
         fields: List of field names.
     """
-    vals = ", ".join(f"self.{name}" for name in fields)
-
+    field_hashes = " ^ ".join(f"hash(self.{name})" for name in fields) or "0"
+    
     code = f"""
     def __hash__(self):
-        return hash(({vals}))
+        return {field_hashes}
     """
-
+    
     return dedent(code)
 
 
