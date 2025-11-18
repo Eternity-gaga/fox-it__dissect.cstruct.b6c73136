@@ -16,8 +16,30 @@ class WcharArray(str, BaseArray):
         return type.__call__(cls, "\x00" * (0 if cls.dynamic or cls.null_terminated else cls.num_entries))
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> WcharArray:
-        return type.__call__(cls, super()._read(stream, context))
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->WcharArray:
+        """TODO: Implement this function"""
+        if cls.null_terminated:
+            buf = []
+            while True:
+                point = stream.read(2)
+                if (bytes_read := len(point)) != 2:
+                    raise EOFError(f"Read {bytes_read} bytes, but expected 2")
+
+                if point == b"\x00\x00":
+                    break
+
+                buf.append(point)
+
+            data = b"".join(buf).decode(Wchar.__encoding_map__[cls.cs.endian])
+        else:
+            count = cls.num_entries * 2
+            data = stream.read(count)
+            if len(data) != count:
+                raise EOFError(f"Read {len(data)} bytes, but expected {count}")
+            data = data.decode(Wchar.__encoding_map__[cls.cs.endian])
+
+        return type.__call__(cls, data)
 
     @classmethod
     def _write(cls, stream: BinaryIO, data: str) -> int:
