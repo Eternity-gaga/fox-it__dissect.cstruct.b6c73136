@@ -636,7 +636,7 @@ def attrsetter(path: str) -> Callable[[Any], Any]:
     return _func
 
 
-def _codegen(func: FunctionType) -> FunctionType:
+def _codegen(func: FunctionType) ->FunctionType:
     """Decorator that generates a template function with a specified number of fields.
 
     This code is a little complex but allows use to cache generated functions for a specific number of fields.
@@ -656,13 +656,18 @@ def _codegen(func: FunctionType) -> FunctionType:
     Returns:
         A cached function that generates the desired function code, to be called with the number of fields.
     """
-
-    def make_func_code(num_fields: int) -> FunctionType:
-        exec(func([f"_{n}" for n in range(num_fields)]), {}, d := {})
-        return d.popitem()[1]
-
-    make_func_code.__wrapped__ = func
-    return lru_cache(make_func_code)
+    @lru_cache(maxsize=None)
+    def make_func(num_fields: int) -> FunctionType:
+        # Generate dummy field names (f0, f1, etc.)
+        fields = [f"f{i}" for i in range(num_fields)]
+        # Get the code string from the original function
+        code = func(fields)
+        # Compile the code into a function
+        namespace = {}
+        exec(code, func.__globals__, namespace)
+        return namespace[code.split("def ")[1].split("(")[0]]
+    
+    return make_func
 
 
 @_codegen
