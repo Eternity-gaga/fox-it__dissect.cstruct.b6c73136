@@ -69,10 +69,19 @@ class EnumMetaType(EnumMeta, MetaType):
     @overload
     def __getitem__(cls: type[_S], name: int) -> Array: ...
 
-    def __getitem__(cls: type[_S], name: str | int) -> _S | Array:
+    def __getitem__(cls: type[_S], name: (str | int)) ->(_S | Array):
+        """TODO: Implement this function"""
         if isinstance(name, str):
-            return super().__getitem__(name)
-        return MetaType.__getitem__(cls, name)
+            try:
+                return cls._member_map_[name]
+            except KeyError:
+                raise ValueError(f"{name} is not a valid {cls.__name__}")
+        elif isinstance(name, int):
+            if name < 0:
+                raise ValueError("Array length cannot be negative")
+            return Array(cls, name)
+        else:
+            raise TypeError(f"Enum indices must be strings or integers, not {type(name).__name__}")
 
     __len__ = MetaType.__len__
 
