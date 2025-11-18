@@ -18,33 +18,30 @@ class BitBuffer:
         self._remaining = 0
 
     def read(self, field_type: type[BaseType], bits: int) -> int:
+        """TODO: Implement this function"""
         if self._remaining == 0 or self._type != field_type:
             if field_type.size is None:
                 raise ValueError("Reading variable-length fields is unsupported")
-
-            self._type = field_type
-            self._remaining = field_type.size * 8
+        
             self._buffer = field_type._read(self.stream)
+            self._remaining = field_type.size * 8
+            self._type = field_type
 
-        if isinstance(self._buffer, bytes):
-            if self.endian == "<":
-                self._buffer = int.from_bytes(self._buffer, "little")
-            else:
-                self._buffer = int.from_bytes(self._buffer, "big")
-
-        if bits > self._remaining:
-            raise ValueError("Reading straddled bits is unsupported")
+        if self._type is None or self._type.size is None:
+            raise ValueError("Invalid state")
 
         if self.endian == "<":
-            v = self._buffer & ((1 << bits) - 1)
+            mask = (1 << bits) - 1
+            result = self._buffer & mask
             self._buffer >>= bits
-            self._remaining -= bits
         else:
-            v = self._buffer & (((1 << (self._remaining - bits)) - 1) ^ ((1 << self._remaining) - 1))
-            v >>= self._remaining - bits
-            self._remaining -= bits
+            shift = self._remaining - bits
+            mask = ((1 << bits) - 1) << shift
+            result = (self._buffer & mask) >> shift
+            self._buffer &= ~mask
 
-        return v
+        self._remaining -= bits
+        return result
 
     def write(self, field_type: type[BaseType], data: int, bits: int) -> None:
         if self._remaining == 0 or self._type != field_type:
