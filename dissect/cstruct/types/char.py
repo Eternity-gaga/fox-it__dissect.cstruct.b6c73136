@@ -46,14 +46,12 @@ class Char(bytes, BaseType):
         return cls._read_array(stream, 1, context)
 
     @classmethod
-    def _read_array(cls, stream: BinaryIO, count: int, context: dict[str, Any] | None = None) -> Self:
-        if count == 0:
-            return type.__call__(cls, b"")
-
-        data = stream.read(-1 if count == EOF else count)
-        if count != EOF and len(data) != count:
-            raise EOFError(f"Read {len(data)} bytes, but expected {count}")
-
+    def _read_array(cls, stream: BinaryIO, count: int, context: (dict[str, Any] |
+        None)=None) ->Self:
+        """TODO: Implement this function"""
+        data = stream.read(count)
+        if not data:
+            raise EOFError(f"Read 0 bytes, but expected {count}")
         return type.__call__(cls, data)
 
     @classmethod
