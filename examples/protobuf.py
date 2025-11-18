@@ -18,7 +18,8 @@ class ProtobufVarint(BaseType):
     """
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> int:
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None) ->int:
+        """TODO: Implement this function"""
         return decode_varint(stream)
 
     @classmethod
