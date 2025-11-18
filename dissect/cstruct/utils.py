@@ -216,7 +216,7 @@ def dumpstruct(
     raise ValueError("Invalid arguments")
 
 
-def pack(value: int, size: int | None = None, endian: str = "little") -> bytes:
+def pack(value: int, size: (int | None)=None, endian: str='little') ->bytes:
     """Pack an integer value to a given bit size, endianness.
 
     Arguments:
@@ -224,8 +224,20 @@ def pack(value: int, size: int | None = None, endian: str = "little") -> bytes:
         size: Integer size in bits.
         endian: Endianness to use (little, big, network, <, > or !)
     """
-    size = ((size or value.bit_length()) + 7) // 8
-    return value.to_bytes(size, ENDIANNESS_MAP.get(endian, endian), signed=value < 0)
+    if size is None:
+        # Determine minimum bytes needed
+        byte_size = (value.bit_length() + 7) // 8
+        if byte_size == 0:  # handle value = 0 case
+            byte_size = 1
+    else:
+        byte_size = size // 8
+    
+    endian = ENDIANNESS_MAP.get(endian, endian)
+    
+    try:
+        return value.to_bytes(byte_size, endian, signed=value < 0)
+    except OverflowError:
+        raise ValueError(f"Value {value} is too large for {size} bits")
 
 
 def unpack(value: bytes, size: int | None = None, endian: str = "little", sign: bool = False) -> int:
