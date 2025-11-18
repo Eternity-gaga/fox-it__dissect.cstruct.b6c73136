@@ -200,24 +200,19 @@ class Expression:
     def precedence(self, o1: str, o2: str) -> bool:
         return self.precedence_levels[o1] >= self.precedence_levels[o2]
 
-    def evaluate_exp(self) -> None:
-        operator = self.stack.pop(-1)
-        res = 0
-
-        if len(self.queue) < 1:
-            raise ExpressionParserError("Invalid expression: not enough operands")
-
-        right = self.queue.pop(-1)
-        if operator in self.unary_operators:
-            res = self.unary_operators[operator](right)
-        else:
-            if len(self.queue) < 1:
-                raise ExpressionParserError("Invalid expression: not enough operands")
-
-            left = self.queue.pop(-1)
-            res = self.binary_operators[operator](left, right)
-
-        self.queue.append(res)
+    def evaluate_exp(self) ->None:
+        """TODO: Implement this function"""
+        operator = self.stack.pop()
+    
+        if operator in self.binary_operators:
+            right = self.queue.pop()
+            left = self.queue.pop()
+            result = self.binary_operators[operator](left, right)
+            self.queue.append(result)
+        elif operator in self.unary_operators:
+            operand = self.queue.pop()
+            result = self.unary_operators[operator](operand)
+            self.queue.append(result)
 
     def is_number(self, token: str) -> bool:
         return token.isnumeric() or (len(token) > 2 and token[0] == "0" and token[1] in ("x", "X", "b", "B", "o", "O"))
