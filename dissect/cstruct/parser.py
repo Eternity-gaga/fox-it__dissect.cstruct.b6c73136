@@ -591,35 +591,45 @@ class TokenCollection:
 
 
 class TokenConsumer:
+
     def __init__(self, tokens: list[Token]):
+        """Initialize the token consumer with a list of tokens."""
         self.tokens = tokens
+        self.pos = 0
         self.flags = []
-        self.previous = None
 
     def __contains__(self, token: Token) -> bool:
-        return token in self.tokens
+        """Check if a token exists in the remaining tokens."""
+        return token in self.tokens[self.pos:]
 
     def __len__(self) -> int:
-        return len(self.tokens)
+        """Return the number of remaining tokens."""
+        return len(self.tokens) - self.pos
 
     def __repr__(self) -> str:
-        return f"<TokenConsumer next={self.next!r}>"
+        """Return a string representation of the token consumer."""
+        return f"<TokenConsumer pos={self.pos}/{len(self.tokens)} next={self.next}>"
 
     @property
     def next(self) -> Token:
-        try:
-            return self.tokens[0]
-        except IndexError:
+        """Return the next token without consuming it."""
+        if self.pos >= len(self.tokens):
             return None
+        return self.tokens[self.pos]
 
     def consume(self) -> Token:
-        self.previous = self.tokens.pop(0)
-        return self.previous
+        """Consume and return the next token."""
+        if self.pos >= len(self.tokens):
+            raise IndexError("No more tokens to consume")
+        token = self.tokens[self.pos]
+        self.pos += 1
+        return token
 
     def reset_flags(self) -> None:
+        """Reset the flags list."""
         self.flags = []
 
     def eol(self) -> None:
-        token = self.consume()
-        if token.token != "EOL":
-            raise ParserError(f"line {self._lineno(token)}: expected EOL")
+        """Consume an end-of-line token if present."""
+        if self.next is not None and self.next.token == "EOL":
+            self.consume()
