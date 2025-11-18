@@ -148,14 +148,8 @@ class _ReadSourceGenerator:
                 current_block[:] = []
 
         def align_to_field(field: Field) -> Iterator[str]:
-            nonlocal current_offset
-
-            if field.offset is not None and field.offset != current_offset:
-                # If a field has a set offset and it's not the same as the current tracked offset, seek to it
-                yield f"stream.seek(o + {field.offset})"
-                current_offset = field.offset
-
-            if self.align and field.offset is None:
+            """Align the stream to the field's alignment boundary before reading."""
+            if field.alignment > 1:
                 yield f"stream.seek(-stream.tell() & ({field.alignment} - 1), {io.SEEK_CUR})"
 
         for field in self.fields:
