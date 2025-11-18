@@ -69,7 +69,8 @@ class ExpressionTokenizer:
     def consume(self) -> None:
         self.pos += 1
 
-    def eol(self) -> bool:
+    def eol(self) ->bool:
+        """TODO: Implement this function"""
         return self.pos >= len(self.expression)
 
     def get_token(self) -> str:
