@@ -64,51 +64,35 @@ def generate_file_stub(path: Path, base: Path) -> str:
     return "\n".join([*header, "", "\n".join(body)])
 
 
-def generate_cstruct_stub(cs: cstruct, module_prefix: str = "", cls_name: str = "cstruct") -> str:
-    empty_cs = cstruct()
-
-    cs_prefix = f"{cls_name}."
-    header = [f"class {cls_name}({module_prefix}cstruct):"]
-    body = []
-    indent = " " * 4
-
-    # Constants first
-    for name, value in cs.consts.items():
-        if name in empty_cs.consts:
-            continue
-        body.append(textwrap.indent(f"{name}: Literal[{value!r}] = ...", prefix=indent))
-
-    defined_names = set()
-
-    # Then typedefs
+def generate_cstruct_stub(cs: cstruct, module_prefix: str='', cls_name: str
+    ='cstruct') ->str:
+    """TODO: Implement this function"""
+    result = []
+    
+    # Generate stubs for all typedefs in the cstruct
     for name, typedef in cs.typedefs.items():
-        if name in empty_cs.typedefs:
-            continue
-
-        if typedef.__name__ in empty_cs.typedefs:
-            stub = f"{name}: TypeAlias = {cs_prefix}{typedef.__name__}"
-        elif typedef.__name__ in defined_names:
-            # Create an alias to the type if we have already seen it before.
-            stub = f"{name}: TypeAlias = {typedef.__name__}"
-        elif issubclass(typedef, (types.Enum, types.Flag)):
-            stub = generate_enum_stub(typedef, cs_prefix=cs_prefix, module_prefix=module_prefix)
-        elif issubclass(typedef, types.Structure):
-            stub = generate_structure_stub(typedef, cs_prefix=cs_prefix, module_prefix=module_prefix)
-        elif issubclass(typedef, types.BaseType):
-            stub = generate_generic_stub(typedef, cs_prefix=cs_prefix, module_prefix=module_prefix)
-        elif isinstance(typedef, str):
-            stub = f"{name}: TypeAlias = {typedef}"
+        if isinstance(typedef, (types.Enum, types.Flag)):
+            stub = generate_enum_stub(typedef, module_prefix=module_prefix)
+        elif isinstance(typedef, types.Structure):
+            stub = generate_structure_stub(typedef, module_prefix=module_prefix)
         else:
-            raise TypeError(f"Unknown typedef: {typedef}")
-
-        defined_names.add(typedef.__name__)
-
-        body.append(textwrap.indent(stub, prefix=indent))
-
-    if not body:
-        body.append(textwrap.indent("...", prefix=indent))
-
-    return "\n".join(header + body)
+            stub = generate_generic_stub(typedef, module_prefix=module_prefix)
+        
+        result.append(stub)
+    
+    # Generate the main cstruct class stub
+    result.append(f"class {cls_name}({module_prefix}cstruct):")
+    result.append("    def __init__(self, endian: Literal['little', 'big'] = ..., alignment: int = ...): ...")
+    result.append("    def parse(self, data: bytes | memoryview | bytearray | BinaryIO, type_name: str) -> object: ...")
+    result.append("    def parse_type(self, type_name: str, data: bytes | memoryview | bytearray | BinaryIO) -> object: ...")
+    result.append("    def sizeof(self, type_name: str) -> int: ...")
+    result.append("    def load(self, path: str | Path) -> None: ...")
+    result.append("    def loaddef(self, path: str | Path) -> None: ...")
+    result.append("    def read(self, fh: BinaryIO, type_name: str) -> object: ...")
+    result.append("    def read_type(self, type_name: str, fh: BinaryIO) -> object: ...")
+    result.append("")
+    
+    return "\n".join(result)
 
 
 def generate_typehint(
@@ -127,13 +111,10 @@ def generate_typehint(
     return f"{prefix}{type_.__name__}"
 
 
-def generate_generic_stub(
-    type_: type[types.BaseType],
-    name_prefix: str = "",
-    cs_prefix: str = "",
-    module_prefix: str = "",
-) -> str:
-    return f"class {name_prefix}{type_.__name__}({module_prefix}{type_.__base__.__name__}): ...\n"
+def generate_generic_stub(type_: type[types.BaseType], name_prefix: str='',
+    cs_prefix: str='', module_prefix: str='') ->str:
+    """TODO: Implement this function"""
+    return f"class {name_prefix}{type_.__name__}({module_prefix}{type_.__name__}):\n    ..."
 
 
 def generate_enum_stub(
