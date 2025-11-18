@@ -52,26 +52,44 @@ class TokenParser(Parser):
 
     @staticmethod
     def _tokencollection() -> TokenCollection:
-        TOK = TokenCollection()
-        TOK.add(r"#\[(?P<values>[^\]]+)\](?=\s*)", "CONFIG_FLAG")
-        TOK.add(r"#define\s+(?P<name>[^\s]+)\s+(?P<value>[^\r\n]+)\s*", "DEFINE")
-        TOK.add(r"typedef(?=\s)", "TYPEDEF")
-        TOK.add(r"(?:struct|union)(?=\s|{)", "STRUCT")
-        TOK.add(
-            r"(?P<enumtype>enum|flag)\s+(?P<name>[^\s:{]+)?\s*(:\s"
-            r"*(?P<type>[^{]+?)\s*)?\{(?P<values>[^}]+)\}\s*(?=;)",
-            "ENUM",
-        )
-        TOK.add(r"(?<=})\s*(?P<defs>(?:[a-zA-Z0-9_]+\s*,\s*)+[a-zA-Z0-9_]+)\s*(?=;)", "DEFS")
-        TOK.add(r"(?P<name>\**?\s*[a-zA-Z0-9_]+)(?:\s*:\s*(?P<bits>\d+))?(?:\[(?P<count>[^;\n]*)\])?\s*(?=;)", "NAME")
-        TOK.add(r"[a-zA-Z_][a-zA-Z0-9_]*", "IDENTIFIER")
-        TOK.add(r"[{}]", "BLOCK")
-        TOK.add(r"\$(?P<name>[^\s]+) = (?P<value>{[^}]+})\w*[\r\n]+", "LOOKUP")
-        TOK.add(r";", "EOL")
-        TOK.add(r"\s+", None)
-        TOK.add(r".", None)
+        """Create and return a TokenCollection with all parser tokens"""
+        tok = TokenCollection()
 
-        return TOK
+        # Comments
+        tok.add(r"/\*.*?\*/", None)  # Multi-line comments
+        tok.add(r"//[^\r\n]*", None)  # Single-line comments
+
+        # Whitespace
+        tok.add(r"[ \t\r]+", None)  # Horizontal whitespace
+        tok.add(r"\n+", "EOL")  # End of line
+
+        # Keywords and structures
+        tok.add(r"typedef\b", "TYPEDEF")
+        tok.add(r"(?:struct|union)\b", "STRUCT")
+        tok.add(r"(?:enum|flag)\b\s*[^{]+\{[^}]+\}", "ENUM")
+        tok.add(r"\$[^\s]+\s*=\s*{[^}]+\}", "LOOKUP")
+        tok.add(r"#define\s+[^\s]+\s+[^\r\n]+", "DEFINE")
+        tok.add(r"#([^\s]+)", "CONFIG_FLAG")
+
+        # Identifiers (type names, etc)
+        tok.add(r"[a-zA-Z_][a-zA-Z0-9_]*", "IDENTIFIER")
+
+        # Field names with optional array/bits
+        tok.add(
+            r"(?P<name>\*?[a-zA-Z_][a-zA-Z0-9_]*)"
+            r"(?::(?P<bits>\d+))?"
+            r"(?:\[(?P<count>[^;\]]*)\])?",
+            "NAME"
+        )
+
+        # Multiple definitions (typedef x a, b, c;)
+        tok.add(r"[a-zA-Z_][a-zA-Z0-9_]*\s*(?:,\s*[a-zA-Z_][a-zA-Z0-9_]*\s*)*", "DEFS")
+
+        # Blocks
+        tok.add(r"\{", "BLOCK")
+        tok.add(r"\}", "BLOCK")
+
+        return tok
 
     def _identifier(self, tokens: TokenConsumer) -> str:
         idents = []
