@@ -550,9 +550,10 @@ class Token:
     __slots__ = ("match", "token", "value")
 
     def __init__(self, token: str, value: str, match: re.Match):
+        """TODO: Implement this function"""
+        self.match = match
         self.token = token
         self.value = value
-        self.match = match
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, Token):
