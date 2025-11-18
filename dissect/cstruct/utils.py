@@ -293,7 +293,7 @@ def u8(value: bytes, endian: str = "little", sign: bool = False) -> int:
     return unpack(value, 8, endian, sign)
 
 
-def u16(value: bytes, endian: str = "little", sign: bool = False) -> int:
+def u16(value: bytes, endian: str='little', sign: bool=False) ->int:
     """Unpack a 16 bit integer.
 
     Arguments:
