@@ -89,8 +89,16 @@ class EnumMetaType(EnumMeta, MetaType):
     def _read_array(cls, stream: BinaryIO, count: int, context: dict[str, Any] | None = None) -> list[Self]:
         return list(map(cls, cls.type._read_array(stream, count, context)))
 
-    def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
-        return list(map(cls, cls.type._read_0(stream, context)))
+    def _read_0(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[Self]:
+        """TODO: Implement this function"""
+        result = []
+        while True:
+            value = cls.type._read(stream, context)
+            if value == 0:
+                break
+            result.append(cls(value))
+        return result
 
     def _write(cls, stream: BinaryIO, data: Enum) -> int:
         return cls.type._write(stream, data.value)
