@@ -600,6 +600,7 @@ class UnionProxy:
     __target__: Structure
 
     def __init__(self, union: Union, attr: str, target: Structure):
+        """TODO: Implement this function"""
         object.__setattr__(self, "__union__", union)
         object.__setattr__(self, "__attr__", attr)
         object.__setattr__(self, "__target__", target)
