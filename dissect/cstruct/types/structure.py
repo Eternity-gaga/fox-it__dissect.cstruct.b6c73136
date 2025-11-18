@@ -755,7 +755,8 @@ def _make__hash__(fields: list[str]) -> str:
     return dedent(code)
 
 
-def _patch_attributes(func: FunctionType, fields: list[str], start: int = 0) -> FunctionType:
+def _patch_attributes(func: FunctionType, fields: list[str], start: int=0
+    ) ->FunctionType:
     """Patches a function's attributes.
 
     Args:
@@ -763,9 +764,35 @@ def _patch_attributes(func: FunctionType, fields: list[str], start: int = 0) -> 
         fields: List of field names to add.
         start: The starting index for patching. Defaults to 0.
     """
-    return type(func)(
-        func.__code__.replace(co_names=(*func.__code__.co_names[:start], *fields)),
+    code = func.__code__
+    names = list(code.co_names)
+    names[start:start+len(fields)] = fields
+    
+    new_code = type(code)(
+        code.co_argcount,
+        code.co_posonlyargcount,
+        code.co_kwonlyargcount,
+        code.co_nlocals,
+        code.co_stacksize,
+        code.co_flags,
+        code.co_code,
+        code.co_consts,
+        tuple(names),
+        code.co_varnames,
+        code.co_filename,
+        code.co_name,
+        code.co_firstlineno,
+        code.co_lnotab,
+        code.co_freevars,
+        code.co_cellvars,
+    )
+    
+    return FunctionType(
+        new_code,
         func.__globals__,
+        func.__name__,
+        func.__defaults__,
+        func.__closure__,
     )
 
 
