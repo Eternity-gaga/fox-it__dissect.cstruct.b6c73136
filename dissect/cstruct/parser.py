@@ -599,7 +599,8 @@ class TokenConsumer:
     def __contains__(self, token: Token) -> bool:
         return token in self.tokens
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
+        """Return the number of remaining tokens."""
         return len(self.tokens)
 
     def __repr__(self) -> str:

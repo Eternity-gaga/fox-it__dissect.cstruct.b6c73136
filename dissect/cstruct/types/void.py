@@ -11,8 +11,9 @@ class Void(BaseType):
     def __bool__(self) -> bool:
         return False
 
-    def __eq__(self, value: object) -> bool:
-        return isinstance(value, Void)
+    def __eq__(self, value: object) ->bool:
+        """TODO: Implement this function"""
+        return isinstance(value, Void) or value is None
 
     @classmethod
     def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> Void:
