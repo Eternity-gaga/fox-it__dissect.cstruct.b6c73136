@@ -66,7 +66,8 @@ class ExpressionTokenizer:
 
         return False
 
-    def consume(self) -> None:
+    def consume(self) ->None:
+        """TODO: Implement this function"""
         self.pos += 1
 
     def eol(self) -> bool:
