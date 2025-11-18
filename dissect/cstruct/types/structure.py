@@ -509,36 +509,35 @@ class UnionMetaType(StructureMetaType):
         return obj
 
     def _write(cls, stream: BinaryIO, data: Union) -> int:
-        if cls.dynamic:
-            raise NotImplementedError("Writing dynamic unions is not yet supported")
-
-        offset = stream.tell()
-        expected_offset = offset + len(cls)
-
-        # Sort by largest field
-        fields = sorted(cls.__fields__, key=lambda e: e.type.size or 0, reverse=True)
-        anonymous_struct = False
-
-        # Try to write by largest field
-        for field in fields:
-            if isinstance(field.type, StructureMetaType) and field.name is None:
-                # Prefer to write regular fields initially
-                anonymous_struct = field.type
-                continue
-
-            # Write the value
-            field.type._write(stream, getattr(data, field._name))
-            break
-
-        # If we haven't written anything yet and we initially skipped an anonymous struct, write it now
-        if stream.tell() == offset and anonymous_struct:
-            anonymous_struct._write(stream, data)
-
-        # If we haven't filled the union size yet, pad it
-        if remaining := expected_offset - stream.tell():
-            stream.write(b"\x00" * remaining)
-
-        return stream.tell() - offset
+        """Write union data to a binary stream.
+    
+        Args:
+            stream: The binary stream to write to
+            data: The union data to write
+        
+        Returns:
+            The number of bytes written
+        """
+        if cls.size is None:
+            # Dynamic union - need to write the actual data
+            # Since it's a union, we can just write the largest field
+            # But we'll write all fields to ensure we capture any overlapping data
+            buf = io.BytesIO()
+            for field in cls.__fields__:
+                field_type = cls.cs.resolve(field.type)
+                value = getattr(data, field._name, None)
+                if value is None:
+                    value = field_type.__default__()
+                field_type._write(buf, value)
+        
+            # Write the buffer contents to the stream
+            buf_bytes = buf.getvalue()
+            stream.write(buf_bytes)
+            return len(buf_bytes)
+        else:
+            # Static union - just write the pre-computed buffer
+            stream.write(data._buf)
+            return cls.size
 
 
 class Union(Structure, metaclass=UnionMetaType):
