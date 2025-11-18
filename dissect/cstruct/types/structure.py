@@ -583,13 +583,15 @@ class Union(Structure, metaclass=UnionMetaType):
         object.__setattr__(self, "_sizes", sizes)
 
     def _proxify(self) -> None:
-        def _proxy_structure(value: Structure) -> None:
-            for field in value.__class__.__fields__:
-                if issubclass(field.type, Structure):
-                    nested_value = getattr(value, field._name)
-                    proxy = UnionProxy(self, field._name, nested_value)
-                    object.__setattr__(value, field._name, proxy)
-                    _proxy_structure(nested_value)
+        def _proxy_structure(value: Structure) ->None:
+            """Proxy nested structures in a union to ensure proper rebuilding when modified."""
+            for name, field in value.__class__.fields.items():
+                if isinstance(field.type, StructureMetaType):
+                    field_value = getattr(value, name)
+                    if field_value is None or isinstance(field_value, UnionProxy):
+                        continue
+                    proxy = UnionProxy(value, name, field_value)
+                    setattr(value, name, proxy)
 
         _proxy_structure(self)
 
