@@ -577,10 +577,11 @@ class Union(Structure, metaclass=UnionMetaType):
         self._proxify()
 
     def _update(self) -> None:
-        result, sizes = self.__class__._read_fields(io.BytesIO(self._buf))
-        self.__dict__.update(result)
-        object.__setattr__(self, "_values", result)
-        object.__setattr__(self, "_sizes", sizes)
+        """Update the union's internal state from its current buffer."""
+        buf = io.BytesIO(self._buf)
+        self._values, self._sizes = self.__class__._read_fields(buf)
+        if self.__class__.size is None:
+            self._buf = buf.read()
 
     def _proxify(self) -> None:
         def _proxy_structure(value: Structure) -> None:
