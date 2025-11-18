@@ -50,26 +50,29 @@ class LEB128(int, BaseType):
 
     @classmethod
     def _write(cls, stream: BinaryIO, data: int) -> int:
-        # only write negative numbers when in signed mode
-        if data < 0 and not cls.signed:
-            raise ValueError("Attempt to encode a negative integer using unsigned LEB128 encoding")
-
-        result = bytearray()
-        while True:
-            # low-order 7 bits of value
-            byte = data & 0x7F
-            data = data >> 7
-
-            # function works similar for signed- and unsigned integers, except for the check when to stop
-            # the encoding process.
-            if ((cls.signed and (data == 0 and byte & 0x40 == 0)) or (data == -1 and byte & 0x40 != 0)) or (
-                not cls.signed and data == 0
-            ):
-                result.append(byte)
-                break
-
-            # Set high-order bit of byte
-            result.append(0x80 | byte)
-
-        stream.write(result)
-        return len(result)
+        """Write a LEB128 encoded integer to the stream."""
+        bytes_written = 0
+        value = data
+    
+        if cls.signed:
+            while True:
+                byte = value & 0x7f
+                value >>= 7
+                if (value == 0 and byte & 0x40 == 0) or (value == -1 and byte & 0x40 != 0):
+                    stream.write(bytes([byte]))
+                    bytes_written += 1
+                    break
+                stream.write(bytes([byte | 0x80]))
+                bytes_written += 1
+        else:
+            while True:
+                byte = value & 0x7f
+                value >>= 7
+                if value == 0:
+                    stream.write(bytes([byte]))
+                    bytes_written += 1
+                    break
+                stream.write(bytes([byte | 0x80]))
+                bytes_written += 1
+    
+        return bytes_written
