@@ -547,24 +547,29 @@ class CStyleParser(Parser):
 
 
 class Token:
-    __slots__ = ("match", "token", "value")
+    __slots__ = 'match', 'token', 'value'
 
     def __init__(self, token: str, value: str, match: re.Match):
+        """Initialize a Token with its type, matched value, and regex match object."""
         self.token = token
         self.value = value
         self.match = match
 
     def __eq__(self, other: object) -> bool:
-        if isinstance(other, Token):
-            other = other.token
-
-        return self.token == other
+        """Compare tokens based on their token type/name."""
+        if not isinstance(other, Token):
+            return NotImplemented
+        return self.token == other.token
 
     def __ne__(self, other: object) -> bool:
-        return not self == other
+        """Compare tokens based on their token type/name."""
+        if not isinstance(other, Token):
+            return NotImplemented
+        return self.token != other.token
 
     def __repr__(self) -> str:
-        return f"<Token.{self.token} value={self.value!r}>"
+        """Return a string representation of the token."""
+        return f"<Token token={self.token!r} value={self.value!r}>"
 
 
 class TokenCollection:
