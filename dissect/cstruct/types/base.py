@@ -50,9 +50,19 @@ class MetaType(type):
 
         return type.__call__(cls, *args, **kwargs)
 
-    def __getitem__(cls, num_entries: int | Expression | None) -> type[BaseArray]:
+    def __getitem__(cls, num_entries: (int | Expression | None)) ->type[BaseArray]:
         """Create a new array with the given number of entries."""
-        return cls.cs._make_array(cls, num_entries)
+        return type(
+            f"{cls.__name__}_Array",
+            (cls.ArrayType,),
+            {
+                "type": cls,
+                "num_entries": num_entries,
+                "null_terminated": num_entries is None,
+                "dynamic": not isinstance(num_entries, int),
+                "size": cls.size * num_entries if isinstance(num_entries, int) and cls.size is not None else None,
+            },
+        )
 
     def __len__(cls) -> int:
         """Return the byte size of the type."""
@@ -69,7 +79,7 @@ class MetaType(type):
         """Return the default value of this type."""
         return cls()
 
-    def reads(cls, data: bytes | memoryview | bytearray) -> Self:  # type: ignore
+    def reads(cls, data: (bytes | memoryview | bytearray)) ->Self:
         """Parse the given data from a bytes-like object.
 
         Args:
@@ -78,7 +88,8 @@ class MetaType(type):
         Returns:
             The parsed value of this type.
         """
-        return cls._read(BytesIO(data))
+        stream = BytesIO(data)
+        return cls._read(stream)
 
     def read(cls, obj: BinaryIO | bytes | memoryview | bytearray) -> Self:  # type: ignore
         """Parse the given data.
@@ -211,7 +222,6 @@ class _overload:
 
 class BaseType(metaclass=MetaType):
     """Base class for cstruct type classes."""
-
     dumps = _overload(MetaType.dumps)
     write = _overload(MetaType.write)
 
@@ -219,7 +229,6 @@ class BaseType(metaclass=MetaType):
         """Return the byte size of the type."""
         if self.__class__.size is None:
             raise TypeError("Dynamic size")
-
         return self.__class__.size
 
 
