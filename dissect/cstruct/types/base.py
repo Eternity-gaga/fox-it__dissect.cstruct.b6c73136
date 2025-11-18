@@ -151,7 +151,8 @@ class MetaType(type):
 
         return [cls._read(stream, context) for _ in range(count)]
 
-    def _read_0(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[Self]:
+    def _read_0(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[Self]:
         """Internal function for reading null-terminated data.
 
         "Null" is type specific, so must be implemented per type.
@@ -160,7 +161,13 @@ class MetaType(type):
             stream: The stream to read from.
             context: Optional reading context.
         """
-        raise NotImplementedError
+        result = []
+        while True:
+            value = cls._read(stream, context)
+            if value == cls.__default__():
+                break
+            result.append(value)
+        return result
 
     def _write(cls, stream: BinaryIO, data: Any) -> int:
         raise NotImplementedError
@@ -236,19 +243,56 @@ class BaseArray(BaseType):
             x[] -> None -> null-terminated.
             x[expr] -> expr -> dynamic length.
     """
-
     type: ClassVar[type[BaseType]]
     num_entries: ClassVar[int | Expression | None]
     null_terminated: ClassVar[bool]
 
     @classmethod
     def __default__(cls) -> BaseType:
-        return type.__call__(
-            cls, [cls.type.__default__()] * (cls.num_entries if isinstance(cls.num_entries, int) else 0)
-        )
+        """Return an empty list as the default value for arrays."""
+        return []
 
     @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[BaseType]:
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None) = None) -> list[BaseType]:
+        """Read an array from the stream based on its type."""
+        if cls.num_entries is None:
+            # Null-terminated array
+            return cls.type._read_0(stream, context)
+        
+        if isinstance(cls.num_entries, Expression):
+            # Dynamic size array
+            count = cls.num_entries.evaluate(context or {})
+        else:
+            # Fixed size array
+            count = cls.num_entries
+
+        if count < 0:
+            raise ArraySizeError(f"Negative array size: {count}")
+
+        return cls.type._read_array(stream, count, context)
+
+    @classmethod
+    def _write(cls, stream: BinaryIO, data: list[Any]) -> int:
+        """Write an array to the stream."""
+        if cls.null_terminated:
+            return cls.type._write_0(stream, data)
+        return cls.type._write_array(stream, data)
+
+
+class Array(list[T], BaseArray):
+
+    @classmethod
+    def _read(cls, stream: BinaryIO, context: (dict[str, Any] | None)=None
+        ) ->list[T]:
+        """Read an array from a stream.
+        
+        Args:
+            stream: The stream to read from.
+            context: Optional reading context.
+            
+        Returns:
+            The read array of values.
+        """
         if cls.null_terminated:
             return cls.type._read_0(stream, context)
 
@@ -265,22 +309,6 @@ class BaseArray(BaseType):
                 num = EOF
 
         return cls.type._read_array(stream, num, context)
-
-    @classmethod
-    def _write(cls, stream: BinaryIO, data: list[Any]) -> int:
-        if cls.null_terminated:
-            return cls.type._write_0(stream, data)
-
-        if not cls.dynamic and cls.num_entries != (actual_size := len(data)):
-            raise ArraySizeError(f"Expected static array size {cls.num_entries}, got {actual_size} instead.")
-
-        return cls.type._write_array(stream, data)
-
-
-class Array(list[T], BaseArray):
-    @classmethod
-    def _read(cls, stream: BinaryIO, context: dict[str, Any] | None = None) -> list[T]:
-        return cls(super()._read(stream, context))
 
 
 def _is_readable_type(value: object) -> bool:

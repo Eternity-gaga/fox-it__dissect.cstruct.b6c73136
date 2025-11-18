@@ -23,7 +23,22 @@ class EnumMetaType(EnumMeta, MetaType):
     type: type[BaseType]
 
     @overload
-    def __call__(cls, value: cstruct, name: str, type_: type[BaseType], *args, **kwargs) -> type[Enum]: ...
+    def __call__(cls, value: cstruct, name: str, type_: type[BaseType], *args,
+        **kwargs) ->type[Enum]:
+        """Create a new Enum class from a cstruct definition."""
+        if not issubclass(type_, int):
+            raise TypeError("Enum can only be created from int type")
+
+        enum_cls = super().__call__(name, *args, **kwargs)
+        enum_cls.cs = value
+        enum_cls.type = type_
+        enum_cls.size = type_.size
+        enum_cls.dynamic = type_.dynamic
+        enum_cls.alignment = type_.alignment
+
+        _fix_alias_members(enum_cls)
+
+        return enum_cls
 
     @overload
     def __call__(cls: type[_S], value: int | BinaryIO | bytes) -> _S: ...
@@ -192,8 +207,16 @@ class Enum(BaseType, IntEnum, metaclass=EnumMetaType):
 
         return self.value == other
 
-    def __ne__(self, value: int | Enum) -> bool:
-        return not self.__eq__(value)
+    def __ne__(self, value: (int | Enum)) ->bool:
+        """TODO: Implement this function"""
+        if isinstance(value, Enum) and value.__class__ is not self.__class__:
+            return True
+
+        # Python <= 3.10 compatibility
+        if isinstance(value, Enum):
+            value = value.value
+
+        return self.value != value
 
     def __hash__(self) -> int:
         return hash((self.__class__, self.name, self.value))
